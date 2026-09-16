@@ -549,7 +549,7 @@ const PROGRAM13 = [{"nr":1,"gosp":[9,12],"gosc":[1,5],"pola":{"1":"B","5":"D","9
 /* ======================= STAN GRY ======================= */
 const G = {
   wybor: 0, poziom: 1, stanToru: 1, okrazen: 4, tryb: 'bieg', telem: false, zawodnikModel: true, mecz: null, wyborGosp: null, wyborGosc: null,
-  jestemGospodarzem: true, przewinienie: null, wykluczonyNumer: null,
+  jestemGospodarzem: true, przewinienie: null, wykluczoneNumery: [],
   torAktualny: null, torDoPrzebudowy: false, widokKarta: false, klubGosp: null,
   trasaNaj: null, trasaBiez: null, delta: null,
   faza: 'menu',           // menu | prezentacja | podTasma | zielone | jazda | meta | wynik
@@ -797,19 +797,28 @@ function malujTor() {
     const d = Math.min(S.dirt[k], 1), p = S.polish[k], r = S.rut[k];
     // baza łupkowa -> jaśniejsza i luźniejsza tam, gdzie leży ziemia; ciemna i zbita w wyjeżdżonym dołku
     // luźna ziemia jest cieplejsza i jaśniejsza, wyjeżdżony dołek schodzi w zimny grafit
-    let R = 118 + 60 * d, Gc = 76 + 42 * d, B = 52 + 30 * d;
-    R = lerp(R, 70, p); Gc = lerp(Gc, 64, p); B = lerp(B, 64, p);
+    // Wzmocnione: luźna ziemia wyraźnie jaśnieje, a wypolerowany dołek schodzi
+    // głębiej w grafit. Bez tego różnica między stanami toru ginęła na ekranie.
+    let R = 118 + 82 * d, Gc = 76 + 56 * d, B = 52 + 38 * d;
+    R = lerp(R, 56, p); Gc = lerp(Gc, 53, p); B = lerp(B, 56, p);
     R -= 12 * r; Gc -= 9 * r; B -= 6 * r;
     xTor.fillStyle = `rgb(${clamp(R + od.r, 0, 255) | 0},${clamp(Gc + od.g, 0, 255) | 0},${clamp(B + od.b, 0, 255) | 0})`;
     xTor.fillRect(i * cw - 0.5, j * ch - 0.5, cw + 1, ch + 1);
   }
-  // ślady równiarki: pasy w poprzek toru zostawione przy przygotowaniu nawierzchni
-  xTor.globalAlpha = 0.15;
-  for (let i = 0; i < 320; i++) {
-    xTor.fillStyle = i % 2 ? '#000' : '#fff';
-    xTor.fillRect(i / 320 * TXW, 0, TXW / 640, TXH);
+  // ŚLADY RÓWNIARKI widać tylko na świeżo przygotowanym torze. Rysowane zawsze
+  // i zawsze tak samo mocno, maskowały zmianę barwy nawierzchni — dlatego tor
+  // wyglądał identycznie, choć przyczepność zmieniała się co kilka biegów.
+  let zuzycie = 0;
+  for (let k = 0; k < S.polish.length; k++) zuzycie += S.polish[k];
+  zuzycie = clamp(zuzycie / S.polish.length * 2.6, 0, 1);
+  if (zuzycie < 0.92) {
+    xTor.globalAlpha = 0.17 * (1 - zuzycie);
+    for (let i = 0; i < 320; i++) {
+      xTor.fillStyle = i % 2 ? '#000' : '#fff';
+      xTor.fillRect(i / 320 * TXW, 0, TXW / 640, TXH);
+    }
   }
-  xTor.globalAlpha = 0.30; xTor.globalCompositeOperation = 'overlay';
+  xTor.globalAlpha = 0.30 - 0.12 * zuzycie; xTor.globalCompositeOperation = 'overlay';
   xTor.drawImage(cSzum, 0, 0);
   xTor.globalCompositeOperation = 'source-over'; xTor.globalAlpha = 1;
   // biała linia przy krawężniku + linia startu/mety + numery pól
@@ -1822,7 +1831,7 @@ function budujBieg() {
   // Obsada biegu: w trybie meczu przychodzi z tabeli biegowej (kask od drużyny,
   // pole startowe osobno), w pozostałych trybach kask odpowiada polu startowemu.
   const obsada = (G.tryb === 'mecz')
-    ? obsadaBiegu(G.mecz, G.mecz.bieg).filter(o => o.numer !== G.wykluczonyNumer).map((o, i) => ({
+    ? obsadaBiegu(G.mecz, G.mecz.bieg).filter(o => !(G.wykluczoneNumery || []).includes(o.numer)).map((o, i) => ({
         idx: i, pole: o.pole, kask: KASK_KOL[o.kask], numer: o.numer,
         gracz: o.numer === G.mecz.mojNumer, zaw2: o.zaw, gospodarz: o.gospodarz,
         kevlar: o.gospodarz ? G.mecz.barwy.gosp : G.mecz.barwy.gosc,
@@ -2168,7 +2177,7 @@ function przewinienie(b, powod) {
     const byl = G.przewinienie; G.przewinienie = null;
     if (G.tryb === 'mecz') {
       const bk = G.bikes.find(x => x.id === byl.id);
-      G.wykluczonyNumer = bk ? bk.numerMeczowy : null;
+      if (bk) (G.wykluczoneNumery = G.wykluczoneNumery || []).push(bk.numerMeczowy);
       restartBiegu();
     } else {
       G.wykluczeni.push(byl.id);
@@ -2210,7 +2219,7 @@ function przewinienie(b, powod) {
   setTimeout(() => {
     ukryjKomunikat(); swiatla(null);
     const byl = G.przewinienie; G.przewinienie = null;
-    if (G.tryb === 'mecz') { const bk = G.bikes.find(x => x.id === byl.id); G.wykluczonyNumer = bk ? bk.numerMeczowy : null; restartBiegu(); }
+    if (G.tryb === 'mecz') { const bk = G.bikes.find(x => x.id === byl.id); if (bk) (G.wykluczoneNumery = G.wykluczoneNumery || []).push(bk.numerMeczowy); restartBiegu(); }
     else { G.wykluczeni.push(byl.id); if (b.gracz) koniecBiegu(true); else restartBiegu(); }
   }, 3000);
 }
@@ -2718,7 +2727,8 @@ function nowyMecz(gospId, goscId, jestemGospodarzem) {
     program, bieg: 1,
     punkty: { gosp: 0, gosc: 0 },
     indyw: {}, bonusy: {}, biegiZaw: {},
-    tasma: {},                // numer biegu -> zawodnik wykluczony za taśmę
+    tasma: {},                // numer biegu -> lista wykluczonych za taśmę
+    tasmaZmiana: {},          // numer biegu -> które drużyny zużyły już zastępstwo
     rezerwa: { gosp: false, gosc: false },
     zamiany: {},              // numer biegu -> { numer w programie: numer zastępcy }
     rezerwaLicznik: { gosp: 0, gosc: 0 },                // najwyżej 3 zmiany na drużynę
@@ -2777,12 +2787,11 @@ function zapiszWynik(m, nr, kolejnosc) {
     }
   });
   // Wykluczony za taśmę nie jechał, ale musi się pojawić w wynikach z literą T.
-  const wt = m.tasma[nr];
-  if (wt) {
+  (m.tasma[nr] || []).forEach(wt => {
     b.wynik.push({ numer: wt.numer, pkt: 0, tasma: true, zaw: wt.zaw });
     (m.indyw[wt.zaw.id] = m.indyw[wt.zaw.id] || []).push('T');
     (m.biegiZaw[wt.zaw.id] = m.biegiZaw[wt.zaw.id] || []).push(nr);
-  }
+  });
   m.bieg = nr + 1;
   if (nr >= 15) m.skonczony = true;
 }
@@ -2973,7 +2982,18 @@ function tasmaWMeczu(b) {
   const m = G.mecz, nr = m.bieg;
   const numer = b.numerMeczowy;
   const zaw = zawodnikNr(m, numer, nr);
-  m.tasma[nr] = { numer, zaw };   // jeden wpis na bieg — powtórne dotknięcie go nadpisze
+  (m.tasma[nr] = m.tasma[nr] || []).push({ numer, zaw });
+  const strona = numer >= 9 ? 'gosp' : 'gosc';
+  const zuzyte = m.tasmaZmiana[nr] = m.tasmaZmiana[nr] || {};
+  // JEDNA ZAMIANA NA BIEG I DRUŻYNĘ. Bez tego junior wstawiony za seniora mógł
+  // znów dotknąć taśmy i być zmieniany sam za siebie w nieskończoność.
+  if (zuzyte[strona]) {
+    pokazKomunikat('BEZ ZASTĘPSTWA', `${zaw.n} wykluczony — ta drużyna wykorzystała już zmianę`, 2400);
+    (G.wykluczoneNumery = G.wykluczoneNumery || []).push(numer);
+    setTimeout(() => restartBiegu(), 2400);
+    return;
+  }
+  zuzyte[strona] = true;
   const mojaStrona = (numer >= 9) === m.jestemGospodarzem;
   if (mojaStrona) wybierzJuniora(numer);
   else {
@@ -2981,7 +3001,7 @@ function tasmaWMeczu(b) {
     if (j.length) {
       const naj = j.sort((x, y) => zawodnikNr(m, y, nr).s - zawodnikNr(m, x, nr).s)[0];
       (m.zamiany[nr] = m.zamiany[nr] || {})[numer] = naj;
-    }
+    } else (G.wykluczoneNumery = G.wykluczoneNumery || []).push(numer);
     restartBiegu();
   }
 }
@@ -3015,7 +3035,7 @@ function wybierzJuniora(wykluczony) {
   el('dtOpcje').querySelectorAll('.dtOpcja').forEach(btn => btn.onclick = () => {
     const n2 = +btn.dataset.nr;
     if (n2) (m.zamiany[nr] = m.zamiany[nr] || {})[wykluczony] = n2;
-    else G.wykluczonyNumer = wykluczony;     // brak zastępcy: bieg w trzech
+    else (G.wykluczoneNumery = G.wykluczoneNumery || []).push(wykluczony);   // bieg w trzech
     ukryjEkrany(); el('hud').hidden = false; resize();
     restartBiegu();
   });
@@ -3119,7 +3139,7 @@ function planszaPrzedBiegiem() {
     '<button id="pbWroc" class="opcja">Tabela biegowa</button>';
   el('pbLista').querySelectorAll('.wybierzZaw').forEach(btn => btn.onclick = () => {
     m.mojNumer = +btn.dataset.nr;
-    G.wykluczonyNumer = null;
+    G.wykluczoneNumery = [];
     ukryjEkrany(); el('hud').hidden = false; resize();
     budujBieg(); Audio_.start();
   });
