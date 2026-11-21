@@ -7,6 +7,7 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     index.html          gra — tryb biegu, treningu i meczu ligowego
     podglad.html        podgląd modelu zawodnika z proceduralnym kevlarem
     js/gra.js           cały kod gry
+    js/jakosc.js        poziomy grafiki i automatyczne dopasowanie do sprzętu
     js/kevlar.js        malowanie kombinezonu na atlasie modelu
     modele/             siatka zawodnika (glTF) i tekstury
 
@@ -64,8 +65,9 @@ serwuje je po HTTPS, więc znika problem z `file://`.
 Gra używa modelu z `modele/` zamiast zawodnika składanego z walców i kul.
 Model wczytuje się w tle przy starcie; **dopóki nie jest gotowy — albo gdyby
 się nie wczytał — gra działa dalej na zawodniku z brył**, więc nic nie przestaje
-działać. Klawisz **M** przełącza między jednym a drugim (zmiana od następnego
-biegu), co przydaje się do porównania i na słabszym sprzęcie.
+działać. Klawisz **N** przełącza między jednym a drugim (zmiana od następnego
+biegu), co przydaje się do porównania i na słabszym sprzęcie. Na niskim
+poziomie grafiki model w ogóle nie jest pobierany, dopóki nie będzie potrzebny.
 
 Pozowanie korzysta z tych samych punktów, które gra liczyła dotąd: biodra na
 siodle, kierunek tułowia, manetki obracające się razem z kierownicą i podnóżki.
@@ -101,3 +103,36 @@ otwierasz plik prosto z dysku. Uruchom serwer:
 
 Jeśli pokrycie mapy jest bliskie zeru, daj znać: to znaczy, że rasteryzacja
 atlasu nie zadziałała na Twojej przeglądarce i trzeba ją zrobić inaczej.
+
+## Grafika i słabszy sprzęt
+
+W menu jest wybór **Grafika: Auto / Niska / Średnia / Wysoka**, zapamiętywany
+w przeglądarce. Tryb **Auto** przy pierwszym uruchomieniu zgaduje poziom z karty
+graficznej, liczby rdzeni i pamięci, a w trakcie jazdy mierzy klatki: gdy gra
+nie wyrabia, najpierw obniża rozdzielczość renderowania, potem poziom
+szczegółów, a gdy jest zapas mocy — oddaje ostrość. Klawisz **F** pokazuje
+licznik klatek, bieżący poziom i liczbę wywołań rysowania.
+
+| | Niska | Średnia | Wysoka |
+|---|---|---|---|
+| wygładzanie krawędzi | — | — | tak |
+| cienie | plama pod motocyklem | mapa 1024 | miękkie, mapa 2048, także zawodnika |
+| oświetlenie | uproszczone (Lambert), bez świateł punktowych | pełne | pełne |
+| zawodnik | z brył | model 3D | model 3D |
+| kibice | 1100 | 2200 | 3600 |
+| kurz za motocyklami, snopy światła, rozmyte koła | — | tak | tak |
+
+Co zostało zrobione pod kątem starych komputerów:
+
+- scena nie jest rysowana pod nieprzezroczystym menu i ekranami meczu, a na
+  pauzie rysowana jest jedna klatka;
+- nieruchome bryły motocykli, zawodnika z brył i stadionu są scalane w jedną
+  siatkę na materiał — z ok. 360 wywołań rysowania zostaje ok. 100;
+- tekstura toru ma wymiary będące potęgą dwójki (WebGL1 przeskalowywał ją przy
+  każdym odświeżeniu), a jej malowanie to kilka operacji zamiast tysięcy;
+- kamera cienia jedzie za zawodnikiem, więc mniejsza mapa daje ostrzejszy cień;
+- HUD zapisuje do strony tylko zmienione wartości, a rozmycie pod panelami
+  (kosztowne na słabych kartach) jest wyłączane na niższych poziomach.
+
+Wygładzanie krawędzi zmienia się dopiero po odświeżeniu strony — to ustawienie
+kontekstu WebGL.

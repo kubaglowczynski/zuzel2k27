@@ -129,6 +129,16 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
         </div>
       </div>
     </div>
+    <div class="grupa grafikaGrupa">
+      <h3>Grafika</h3>
+      <div class="opcje" id="grafika">
+        <button class="opcja" data-v="auto">Auto<small>dopasowuje się</small></button>
+        <button class="opcja" data-v="niska">Niska<small>stary komputer</small></button>
+        <button class="opcja" data-v="srednia">Średnia<small>laptop</small></button>
+        <button class="opcja" data-v="wysoka">Wysoka<small>mocna karta</small></button>
+      </div>
+      <p id="grafikaInfo" class="grafikaInfo"></p>
+    </div>
   </div>
 
   <div class="start">
@@ -140,7 +150,8 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
       <kbd>A</kbd><kbd>D</kbd> lub <kbd>←</kbd><kbd>→</kbd> kierownica &nbsp;
       <kbd>Spacja</kbd> lub <kbd>Q</kbd> sprzęgło<br>
       <kbd>Shift</kbd> ciężar do tyłu &nbsp; <kbd>C</kbd> kamera &nbsp; <kbd>R</kbd> powtórka &nbsp;
-      <kbd>P</kbd> pauza &nbsp; <kbd>M</kbd> dźwięk &nbsp; <kbd>[</kbd><kbd>]</kbd> jasność<br>
+      <kbd>P</kbd> pauza &nbsp; <kbd>M</kbd> dźwięk &nbsp; <kbd>[</kbd><kbd>]</kbd> jasność &nbsp;
+      <kbd>F</kbd> licznik klatek &nbsp; <kbd>N</kbd> model zawodnika<br>
       <span style="color:#7f8f9d">Kierownica narasta stopniowo — przytrzymaj klawisz, żeby dołożyć skrętu i przechyłu.
       Jeśli klawiatura gubi kombinacje, użyj <kbd>↑</kbd> + <kbd>A</kbd><kbd>D</kbd> + <kbd>Q</kbd>.</span>
     </div>
@@ -158,6 +169,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 
 <!-- =================== HUD =================== -->
 <div id="hud" hidden>
+  <div id="winieta" class="winieta"></div>
   <div id="swiatla" class="swiatla"><i data-l="0"></i><i data-l="1"></i></div>
 
   <div class="lewyGora">
@@ -274,6 +286,18 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 
 <style>
 /* ---------- HUD ---------- */
+.winieta{position:absolute;inset:0;pointer-events:none;opacity:.35;
+  background:radial-gradient(ellipse 75% 70% at 50% 48%,transparent 55%,rgba(3,5,8,.55) 100%)}
+#licznikFps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:80;pointer-events:none;
+  padding:3px 9px;background:rgba(0,0,0,.6);color:#9fe3ab;font:600 12px/1.3 var(--body);font-variant-numeric:tabular-nums}
+.grafikaInfo{font-size:11px;color:#7f8f9d;margin-top:7px;line-height:1.35}
+.grafikaGrupa{margin-top:14px}
+.grafikaGrupa .opcje{max-width:720px}
+/* Rozmycie tła pod panelami każe przeglądarce w każdej klatce na nowo rozmywać
+   obraz 3D. Na słabszym sprzęcie zastępujemy je mocniej kryjącym tłem. */
+.bezRozmycia .panel,.bezRozmycia .zaslona{backdrop-filter:none;-webkit-backdrop-filter:none}
+.bezRozmycia .panel{background:rgba(9,14,19,.80)}
+.bezRozmycia .zaslona{background:rgba(6,10,14,.90)}
 #hud{position:fixed;inset:0;z-index:20;pointer-events:none;font-family:var(--body)}
 /* --sk ustawia JS z rozmiaru okna; każdy panel skaluje się względem swojego rogu */
 .lewyGora{position:absolute;top:14px;left:14px;display:flex;gap:8px;
@@ -509,6 +533,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="js/jakosc.js"></script>
 <script src="js/kevlar.js"></script>
 <script src="js/zawodnik3d.js"></script>
 <script src="js/gra.js"></script>

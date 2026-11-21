@@ -566,11 +566,14 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   KL[e.code] = 1;
   if (e.code === 'KeyC') { G.kamera = (G.kamera + 1) % 3; G.kamGracza = G.kamera; }
-  if (e.code === 'KeyM') {
+  // M przełączało jednocześnie dźwięk i model zawodnika — model ma teraz własny klawisz
+  if (e.code === 'KeyN') {
     G.zawodnikModel = G.zawodnikModel === false;
+    if (G.zawodnikModel) wczytajModel();
     pokazKomunikat(G.zawodnikModel ? 'ZAWODNIK Z MODELU' : 'ZAWODNIK Z BRYŁ',
       'zmiana widoczna od następnego biegu', 1800);
   }
+  if (e.code === 'KeyF') licznikFps.przelacz();
   if (e.code === 'Tab') { e.preventDefault(); G.kamOdwrocona = !G.kamOdwrocona; }
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
     G.jasnosc = clamp(G.jasnosc + (e.code === 'BracketRight' ? 0.06 : -0.06), 0.50, 1.60);
@@ -674,13 +677,16 @@ const Audio_ = (() => {
 })();
 
 /* ======================= SCENA 3D ======================= */
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scena'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Wygładzanie krawędzi to atrybut kontekstu WebGL — zmienia się dopiero po
+// przeładowaniu strony. Na słabym sprzęcie to jeden z największych kosztów.
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scena'),
+  antialias: Jakosc.p0.antialias, powerPreference: 'high-performance', stencil: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Jakosc.p.pikseleMax));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = G.jasnosc;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = Jakosc.p.cienie;
+renderer.shadowMap.type = Jakosc.p.cienieMiekkie ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
 const scena = new THREE.Scene();
 scena.background = new THREE.Color(0x070b10);
@@ -694,8 +700,28 @@ scena.background = new THREE.Color(0x070b10);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(520, 16, 12),
     new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
-  kopula.renderOrder = -1;
+  // Kopułę rysujemy na końcu nieprzezroczystych obiektów: test głębi odrzuca
+  // wtedy wszystko, co zasłaniają trybuny i tor, zamiast malować całe niebo pod spodem.
+  kopula.renderOrder = 10;
   scena.add(kopula);
+  // Gwiazdy: jedna siatka punktów o stałym rozmiarze na ekranie — koszt pomijalny,
+  // a nad trybunami przestaje ziać jednolita czerń.
+  const ile = Jakosc.p.gwiazdy, pos = new Float32Array(ile * 3), kol = new Float32Array(ile * 3);
+  for (let i = 0; i < ile; i++) {
+    const a = Math.random() * TAU, h = 0.10 + Math.pow(Math.random(), 0.7) * 0.88;
+    const r = Math.sqrt(1 - h * h) * 500;
+    pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = h * 500; pos[i * 3 + 2] = Math.sin(a) * r;
+    // nisko nad horyzontem gwiazdy giną w łunie miasta
+    const j = (0.25 + Math.random() * 0.75) * clamp((h - 0.08) * 3, 0, 1);
+    kol[i * 3] = j; kol[i * 3 + 1] = j * 0.97; kol[i * 3 + 2] = j * (0.9 + Math.random() * 0.2);
+  }
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  gg.setAttribute('color', new THREE.BufferAttribute(kol, 3));
+  const gw = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false,
+    vertexColors: true, fog: false, depthWrite: false, transparent: true, opacity: 0.85 }));
+  gw.frustumCulled = false;
+  scena.add(gw);
 })();
 scena.fog = new THREE.Fog(0x121b26, 80, 330);
 const kam = new THREE.PerspectiveCamera(62, 1, 0.28, 900);
@@ -727,7 +753,9 @@ function dopasujMenu() {
 }
 function resize() {
   const { w, h } = wymiaryOkna();
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 2200000 ? 1.5 : 2));
+  // gęstość pikseli: limit poziomu jakości razy dynamiczna skala z pomiaru klatek
+  const limit = Math.min(Jakosc.p.pikseleMax, w * h > 2200000 ? 1.5 : 2);
+  renderer.setPixelRatio(Math.max(0.4, Math.min(devicePixelRatio || 1, limit) * Jakosc.skala));
   renderer.setSize(w, h, false);
   const c = renderer.domElement;
   if (c && c.style) { c.style.width = w + 'px'; c.style.height = h + 'px'; }
@@ -743,42 +771,210 @@ if (window.visualViewport) {
 }
 
 /* ---------- światło: mityng pod jupiterami ---------- */
-scena.add(new THREE.HemisphereLight(0x3b3a3e, 0x1a120b, 0.44));
+const polkula = new THREE.HemisphereLight(0x3d3d44, 0x1c130b, 0.44);
+scena.add(polkula);
 const slonce = new THREE.DirectionalLight(0xffefd8, 0.95);
-slonce.position.set(48, 96, 40); slonce.castShadow = true;
-slonce.shadow.mapSize.set(2048, 2048);
-const sc = slonce.shadow.camera;
-sc.left = -95; sc.right = 95; sc.top = 95; sc.bottom = -95; sc.near = 20; sc.far = 260;
-sc.updateProjectionMatrix();
-slonce.shadow.bias = -0.0009; slonce.shadow.normalBias = 0.03;
+slonce.position.set(48, 96, 40);
 scena.add(slonce); scena.add(slonce.target);
+const lampyMasztow = [];            // światła punktowe przy masztach — wypełnia budujStadion
+
+// Cień rzucają tylko motocykle, więc kamera cienia nie musi obejmować całego
+// stadionu — jedzie za zawodnikiem. Mniejszy obszar przy tej samej mapie to
+// kilka razy ostrzejszy cień pod kołami.
+function ustawCienie() {
+  const P = Jakosc.p;
+  renderer.shadowMap.enabled = P.cienie;
+  renderer.shadowMap.type = P.cienieMiekkie ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  slonce.castShadow = P.cienie;
+  if (P.cienie) {
+    if (slonce.shadow.map && slonce.shadow.mapSize.x !== P.cienMapa) { slonce.shadow.map.dispose(); slonce.shadow.map = null; }
+    slonce.shadow.mapSize.set(P.cienMapa, P.cienMapa);
+    const sc = slonce.shadow.camera, r = P.cienZasieg;
+    sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 20; sc.far = 200;
+    sc.updateProjectionMatrix();
+    slonce.shadow.bias = -0.0006; slonce.shadow.normalBias = 0.025;
+  }
+  // Bez świateł punktowych scena ciemnieje — oddajemy to półkulą i kierunkowym.
+  lampyMasztow.forEach(l => { l.visible = P.lampy; });
+  polkula.intensity = P.lampy ? 0.44 : 0.62;
+  slonce.intensity = P.lampy ? 0.95 : 1.12;
+  // liczba świateł i cienie są wkompilowane w shadery — trzeba je przebudować
+  scena.traverse(o => {
+    if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; });
+  });
+}
 
 /* ---------- pomocnicze ---------- */
 const M = (o) => new THREE.MeshStandardMaterial(o);
+
+/* Proste materiały dla słabego sprzętu. MeshStandardMaterial liczy oświetlenie
+   fizycznie dla każdego piksela; Lambert liczy je w wierzchołkach, co na starej
+   karcie graficznej bywa kilka razy tańsze. Odpowiednik tworzymy raz i
+   pamiętamy, więc przełączanie poziomu w obie strony nic nie gubi. */
+const _lambert = new WeakMap();
+function materialDlaJakosci(m) {
+  if (!Jakosc.p.prosteMaterialy) return m.userData.std || m;
+  if (!m.isMeshStandardMaterial) return m;
+  let l = _lambert.get(m);
+  if (!l) {
+    l = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, side: m.side, transparent: m.transparent,
+      opacity: m.opacity, skinning: m.skinning, depthWrite: m.depthWrite });
+    // metal bez odbić wychodzi płaski — rozjaśniamy go odrobinę, żeby chrom nie zszarzał
+    if (m.metalness > 0.5) l.color.multiplyScalar(1.12);
+    l.userData.std = m;
+    if (m.userData.shaderLambert) l.onBeforeCompile = m.userData.shaderLambert;
+    _lambert.set(m, l);
+  }
+  return l;
+}
+function dopasujMaterialy(root) {
+  root.traverse(o => {
+    if (o.isMesh && o.material && !Array.isArray(o.material)) o.material = materialDlaJakosci(o.material);
+  });
+}
 function rura(r1, r2, h, mat, seg) { return new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg || 10), mat); }
 function pudlo(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
 function kula(r, mat, s) { return new THREE.Mesh(new THREE.SphereGeometry(r, s || 14, s || 12), mat); }
 function plotno(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
+/* Scalanie nieruchomych siatek. Obiekty z listy (wraz z dziećmi) zamieniamy
+   na jedną siatkę na każdy materiał, w układzie rodzica. Instancje
+   (szprychy, klocki bieżnika) rozwijamy w zwykłe trójkąty. Rodzic musi
+   jeszcze stać tam, gdzie powstał — liczymy względem jego macierzy świata.
+   opcje.cien: czy scalone siatki rzucają cień; opcje.odbiera: czy go przyjmują
+   (wtedy grupujemy też po tym, czy oryginał przyjmował cień). */
+const _mScal = new THREE.Matrix4(), _mInst = new THREE.Matrix4(), _mOdwr = new THREE.Matrix4();
+function scalSiatki(rodzic, obiekty, opcje) {
+  opcje = opcje || {};
+  rodzic.updateMatrixWorld(true);
+  _mOdwr.copy(rodzic.matrixWorld).invert();
+  const kubly = new Map();
+  const dodaj = (klucz, mat, odb, g) => {
+    let k = kubly.get(klucz);
+    if (!k) { k = { mat, odb, czesci: [] }; kubly.set(klucz, k); }
+    k.czesci.push(g);
+  };
+  for (const o of obiekty) {
+    o.traverse(x => {
+      if (!x.isMesh || !x.visible || Array.isArray(x.material)) return;
+      const baza = new THREE.Matrix4().multiplyMatrices(_mOdwr, x.matrixWorld);
+      const odb = !!(opcje.odbiera && x.receiveShadow);
+      const klucz = x.material.uuid + (odb ? '+' : '-');
+      const g0 = x.geometry.index ? x.geometry.toNonIndexed() : x.geometry;
+      if (x.isInstancedMesh) {
+        for (let i = 0; i < x.count; i++) {
+          x.getMatrixAt(i, _mInst);
+          dodaj(klucz, x.material, odb, { g: g0, m: _mScal.multiplyMatrices(baza, _mInst).clone() });
+        }
+      } else dodaj(klucz, x.material, odb, { g: g0, m: baza });
+    });
+    if (o.parent) o.parent.remove(o);
+  }
+  const wynik = [];
+  const nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  kubly.forEach(k => {
+    let n = 0;
+    for (const c of k.czesci) n += c.g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    let o = 0;
+    for (const c of k.czesci) {
+      const P = c.g.attributes.position, N = c.g.attributes.normal, U = c.g.attributes.uv;
+      nm.getNormalMatrix(c.m);
+      // ujemny wyznacznik odwraca kolejność wierzchołków — trzeba ją przywrócić
+      const odwr = c.m.determinant() < 0;
+      for (let i = 0; i < P.count; i++) {
+        const src = odwr ? (i - i % 3) + (2 - i % 3) : i;
+        v.fromBufferAttribute(P, src).applyMatrix4(c.m);
+        pos[(o + i) * 3] = v.x; pos[(o + i) * 3 + 1] = v.y; pos[(o + i) * 3 + 2] = v.z;
+        if (N) {
+          v.fromBufferAttribute(N, src).applyMatrix3(nm).normalize();
+          nor[(o + i) * 3] = v.x; nor[(o + i) * 3 + 1] = v.y; nor[(o + i) * 3 + 2] = v.z;
+        }
+        if (U) { uv[(o + i) * 2] = U.getX(src); uv[(o + i) * 2 + 1] = U.getY(src); }
+      }
+      o += P.count;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, k.mat);
+    m.castShadow = !!opcje.cien; m.receiveShadow = k.odb;
+    rodzic.add(m); wynik.push(m);
+  });
+  return wynik;
+}
+
 /* ---------- NAWIERZCHNIA: tekstura żywego toru ---------- */
-const TXW = 1536, TXH = 192;
+// Wymiary są potęgami dwójki: WebGL1 (starsze przeglądarki) nie umie powtarzać
+// ani mipmapować innych tekstur, więc three.js przeskalowywał płótno przy KAŻDYM
+// odświeżeniu — dodatkowa kopia co ćwierć sekundy i rozmyty obraz.
+const TXW = Jakosc.p0.torW, TXH = Jakosc.p0.torH;
 const cTor = plotno(TXW, TXH), xTor = cTor.getContext('2d');
 const cSlady = plotno(TXW, TXH), xSlady = cSlady.getContext('2d');
-const cSzum = plotno(TXW, TXH);
-(function szum() {
-  const x = cSzum.getContext('2d'), im = x.createImageData(TXW, TXH), d = im.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const v = 118 + (Math.random() * 74 - 37) + (Math.random() < 0.045 ? 46 : 0);
-    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+// Barwa nawierzchni liczona jest w siatce NS×NL komórek. Malujemy ją do małego
+// płótna i rozciągamy z wygładzaniem: zamiast 4224 prostokątów jedno drawImage,
+// a przejścia między komórkami są miękkie, bez schodków.
+const cKom = plotno(NS, NL), xKom = cKom.getContext('2d'), imKom = xKom.createImageData(NS, NL);
+// Ślady równiarki rysowane raz — przy odświeżaniu tylko nakładane z kryciem.
+const cRowniarka = plotno(TXW, TXH);
+(function () {
+  const x = cRowniarka.getContext('2d');
+  for (let i = 0; i < 320; i++) {
+    x.fillStyle = i % 2 ? '#000' : '#fff';
+    x.fillRect(i / 320 * TXW, 0, TXW / 640, TXH);
   }
-  x.putImageData(im, 0, 0);
 })();
 const texTor = new THREE.CanvasTexture(cTor);
-texTor.wrapS = THREE.RepeatWrapping; texTor.anisotropy = 8; texTor.encoding = THREE.sRGBEncoding;
+texTor.wrapS = THREE.RepeatWrapping; texTor.anisotropy = Math.min(Jakosc.p0.aniz, renderer.capabilities.getMaxAnisotropy());
+texTor.encoding = THREE.sRGBEncoding;
 // Bez tego three.js odwraca płótno w pionie: piksel pisany przy krawężniku lądował
 // przy bandzie. Ślad opon wychodził po drugiej stronie toru, a biała linia
 // krawężnikowa malowała się pod siatką.
 texTor.flipY = false;
+
+// Szorstkość nawierzchni: wyjeżdżona, ubita ścieżka przy krawężniku lekko się
+// błyszczy w świetle jupiterów, luźna ziemia jest matowa. Tekstura ma tylko
+// NS×NL texeli, więc jej odświeżanie nic nie kosztuje.
+const szorstDane = new Uint8Array(NS * NL * 4);
+const texSzorst = new THREE.DataTexture(szorstDane, NS, NL, THREE.RGBAFormat);
+// Bez powtarzania i bez mipmap: tylko tak WebGL1 przyjmie teksturę o wymiarach,
+// które nie są potęgą dwójki (szew na linii startu jest niewidoczny).
+texSzorst.wrapS = texSzorst.wrapT = THREE.ClampToEdgeWrapping;
+texSzorst.magFilter = THREE.LinearFilter; texSzorst.minFilter = THREE.LinearFilter; texSzorst.generateMipmaps = false;
+
+// Ziarno toru: drobna, powtarzana faktura z grudkami i kamykami. Główna tekstura
+// ma ok. 20 cm na texel — z kamery za motocyklem była rozmazaną plamą.
+// Ziarno nakładamy w shaderze, więc nie obciąża odświeżania płótna.
+const texZiarno = (() => {
+  const N = 256, c = plotno(N, N), x = c.getContext('2d'), im = x.createImageData(N, N), d = im.data;
+  // szum wartości w kilku skalach, zawinięty, żeby kafel nie miał szwów
+  const siatka = (k) => { const a = new Float32Array(k * k); for (let i = 0; i < a.length; i++) a[i] = Math.random(); return a; };
+  const warstwy = [[8, 0.30], [32, 0.32], [128, 0.38]].map(([k, w]) => ({ k, w, a: siatka(k) }));
+  for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+    let v = 0;
+    for (const L of warstwy) {
+      const fx = xx / N * L.k, fy = y / N * L.k, x0 = Math.floor(fx), y0 = Math.floor(fy);
+      const tx = smooth(fx - x0), ty = smooth(fy - y0), k = L.k, A = L.a;
+      const g = (i, j) => A[((j + k) % k) * k + ((i + k) % k)];
+      v += L.w * lerp(lerp(g(x0, y0), g(x0 + 1, y0), tx), lerp(g(x0, y0 + 1), g(x0 + 1, y0 + 1), tx), ty);
+    }
+    const i = (y * N + xx) * 4, w = 128 + (v - 0.5) * 120;
+    d[i] = d[i + 1] = d[i + 2] = w; d[i + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  // grudki i kamyki: jasne ziarenka z ciemnym cieniem pod spodem
+  for (let i = 0; i < 900; i++) {
+    const px = Math.random() * N, py = Math.random() * N, r = 0.6 + Math.random() * 1.6;
+    x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.arc(px + 0.6, py + 0.8, r, 0, TAU); x.fill();
+    x.fillStyle = `rgba(255,255,255,${0.10 + Math.random() * 0.22})`; x.beginPath(); x.arc(px, py, r * 0.8, 0, TAU); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = Math.min(Jakosc.p0.aniz, renderer.capabilities.getMaxAnisotropy());
+  return t;
+})();
 
 // Każdy obiekt ma inną ziemię: jedne tory są rudsze i cieplejsze, inne schodzą
 // w szary łupek. Odcień wyliczam z identyfikatora klubu, więc jest stały.
@@ -791,20 +987,23 @@ function odcienGospodarza() {
 function malujTor() {
   const S = G.surf; if (!S) return;
   const od = odcienGospodarza();
-  const cw = TXW / NS, ch = TXH / NL;
+  const d8 = imKom.data;
   for (let i = 0; i < NS; i++) for (let j = 0; j < NL; j++) {
-    const k = i * NL + j;
+    const k = i * NL + j, o = (j * NS + i) * 4;
     const d = Math.min(S.dirt[k], 1), p = S.polish[k], r = S.rut[k];
-    // baza łupkowa -> jaśniejsza i luźniejsza tam, gdzie leży ziemia; ciemna i zbita w wyjeżdżonym dołku
-    // luźna ziemia jest cieplejsza i jaśniejsza, wyjeżdżony dołek schodzi w zimny grafit
-    // Wzmocnione: luźna ziemia wyraźnie jaśnieje, a wypolerowany dołek schodzi
-    // głębiej w grafit. Bez tego różnica między stanami toru ginęła na ekranie.
+    // luźna ziemia jest cieplejsza i jaśniejsza, wyjeżdżony dołek schodzi w zimny grafit.
+    // Wzmocnione: bez tego różnica między stanami toru ginęła na ekranie.
     let R = 118 + 82 * d, Gc = 76 + 56 * d, B = 52 + 38 * d;
     R = lerp(R, 56, p); Gc = lerp(Gc, 53, p); B = lerp(B, 56, p);
     R -= 12 * r; Gc -= 9 * r; B -= 6 * r;
-    xTor.fillStyle = `rgb(${clamp(R + od.r, 0, 255) | 0},${clamp(Gc + od.g, 0, 255) | 0},${clamp(B + od.b, 0, 255) | 0})`;
-    xTor.fillRect(i * cw - 0.5, j * ch - 0.5, cw + 1, ch + 1);
+    d8[o] = R + od.r; d8[o + 1] = Gc + od.g; d8[o + 2] = B + od.b; d8[o + 3] = 255;
+    // szorstkość (kanał G czyta three.js): luźna ziemia matowa, ubity dołek gładszy
+    szorstDane[o] = szorstDane[o + 1] = szorstDane[o + 2] = clamp(250 - 120 * p + 10 * d, 0, 255); szorstDane[o + 3] = 255;
   }
+  texSzorst.needsUpdate = true;
+  xKom.putImageData(imKom, 0, 0);
+  xTor.imageSmoothingEnabled = true;
+  xTor.drawImage(cKom, 0, 0, NS, NL, 0, 0, TXW, TXH);
   // ŚLADY RÓWNIARKI widać tylko na świeżo przygotowanym torze. Rysowane zawsze
   // i zawsze tak samo mocno, maskowały zmianę barwy nawierzchni — dlatego tor
   // wyglądał identycznie, choć przyczepność zmieniała się co kilka biegów.
@@ -813,22 +1012,18 @@ function malujTor() {
   zuzycie = clamp(zuzycie / S.polish.length * 2.6, 0, 1);
   if (zuzycie < 0.92) {
     xTor.globalAlpha = 0.17 * (1 - zuzycie);
-    for (let i = 0; i < 320; i++) {
-      xTor.fillStyle = i % 2 ? '#000' : '#fff';
-      xTor.fillRect(i / 320 * TXW, 0, TXW / 640, TXH);
-    }
+    xTor.drawImage(cRowniarka, 0, 0);
+    xTor.globalAlpha = 1;
   }
-  xTor.globalAlpha = 0.30 - 0.12 * zuzycie; xTor.globalCompositeOperation = 'overlay';
-  xTor.drawImage(cSzum, 0, 0);
-  xTor.globalCompositeOperation = 'source-over'; xTor.globalAlpha = 1;
   // biała linia przy krawężniku + linia startu/mety + numery pól
-  xTor.fillStyle = 'rgba(232,228,218,.62)'; xTor.fillRect(0, 0, TXW, 3);
+  const kx = TXW / 1536, ky = TXH / 192;          // grubości linii jak przy dawnym płótnie
+  xTor.fillStyle = 'rgba(232,228,218,.62)'; xTor.fillRect(0, 0, TXW, Math.max(2, 3 * ky));
   const us = TRK.START_S / TRK.L * TXW;
-  xTor.fillStyle = 'rgba(240,238,230,.80)'; xTor.fillRect(us - 3, 0, 6, TXH);
+  xTor.fillStyle = 'rgba(240,238,230,.80)'; xTor.fillRect(us - 3 * kx, 0, Math.max(3, 6 * kx), TXH);
   xTor.fillStyle = 'rgba(240,238,230,.34)';
   for (let g = 0; g < 4; g++) {
     const v = (gate(g) + TRK.HW) / (2 * TRK.HW) * TXH;   // rozstaw pól zależy od szerokości toru
-    xTor.fillRect(us - 26, v - 1.5, 22, 3);
+    xTor.fillRect(us - 26 * kx, v - 1.5 * ky, 22 * kx, Math.max(2, 3 * ky));
   }
   xTor.drawImage(cSlady, 0, 0);
   texTor.needsUpdate = true;
@@ -854,9 +1049,10 @@ function sladMotocykla(b) {
     b[kluczU] = u; b[kluczV] = v;
   };
   // tylna opona: szeroka smuga, tym mocniejsza im większy ślizg
-  odcisk(b.x - sx * 0.672, b.z - cz * 0.672, '_su', '_sv', 1.7 + 2.0 * sl, 0.045 + 0.075 * sl);
+  const ks = TXH / 192;                    // szerokość śladu w texelach zależy od rozdzielczości toru
+  odcisk(b.x - sx * 0.672, b.z - cz * 0.672, '_su', '_sv', Math.max(1, (1.7 + 2.0 * sl) * ks), 0.045 + 0.075 * sl);
   // przednia opona: cienka kreska po torze jazdy
-  odcisk(b.x + sx * 0.812, b.z + cz * 0.812, '_fu', '_fv', 1.1, 0.030 + 0.020 * sl);
+  odcisk(b.x + sx * 0.812, b.z + cz * 0.812, '_fu', '_fv', Math.max(0.8, 1.1 * ks), 0.030 + 0.020 * sl);
 }
 
 
@@ -881,7 +1077,27 @@ function budujTor() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  const m = M({ map: texTor, roughness: 0.97, metalness: 0.0 });
+  const m = M({ map: texTor, roughnessMap: texSzorst, roughness: 1.0, metalness: 0.0 });
+  // Ziarno toru nakładane w shaderze: osobna tekstura powtarzana co ~2,4 m,
+  // przyciemniająca i rozjaśniająca barwę wokół wartości z głównej tekstury.
+  // Z bliska widać grudki, z daleka (mipmapy) ziarno uśrednia się do zera.
+  const powt = new THREE.Vector2(Math.round(TRK.L / 2.4), Math.max(2, Math.round(2 * TRK.HW / 2.4)));
+  const ziarno = (sh) => {
+    sh.uniforms.mapaZiarna = { value: texZiarno };
+    sh.uniforms.powtZiarna = { value: powt };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D mapaZiarna;\nuniform vec2 powtZiarna;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float ziarno = texture2D(mapaZiarna, vUv * powtZiarna).r;
+        float ziarno2 = texture2D(mapaZiarna, vUv * powtZiarna * 0.27 + 0.31).r;
+        diffuseColor.rgb *= 0.55 + 0.90 * ziarno * (0.72 + 0.56 * ziarno2);`);
+  };
+  m.onBeforeCompile = (sh) => {
+    ziarno(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (0.5 - ziarno) * 0.25, 0.35, 1.0);`);
+  };
+  m.userData.shaderLambert = ziarno;
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;
   return mesh;
@@ -932,6 +1148,7 @@ function texKrawez() {
 }
 
 function budujStadion(root) {
+  const przed = new Set(root.children);
   // murawa wewnętrzna
   const gPole = new THREE.BufferGeometry(); {
     const pos = [0, -0.02, 0], idx = [];
@@ -956,6 +1173,10 @@ function budujStadion(root) {
   root.add(gora);
   const siatka = wstega(TRK.HW + 0.2, TRK.HW + 0.2, 1.42, 3.5,
     new THREE.MeshBasicMaterial({ map: texSiatka(), transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }), 240);
+  // Półprzezroczysta siatka zasłania pół ekranu i jest rysowana na wszystkim za nią —
+  // na słabym sprzęcie to spory koszt za ledwie widoczny detal.
+  siatka.userData.osobno = true; siatka.userData.tylkoLepsza = true;
+  siatka.visible = !Jakosc.p.prosteMaterialy;
   root.add(siatka);
   // słupki siatki
   const slupM = M({ color: 0x2b3239, roughness: .6, metalness: .3 });
@@ -1008,11 +1229,14 @@ function budujStadion(root) {
     root.add(wstega(l0, l1, y, y, trybM, 150));
     root.add(wstega(l1, l1, y, y + 0.92, M({ color: 0x11161c, roughness: .96 }), 150));
   }
-  const ILE = 3600;
+  // Kibiców jest kilka tysięcy, więc liczy się każdy trójkąt: głowa jako
+  // dwudziestościan (20 trójkątów) zamiast kuli (60) wygląda z trybun tak samo.
+  const ILE = Jakosc.p.kibice;
   const kibicM = M({ roughness: .95 });   // barwy z instanceColor, nie z atrybutu color
   const glowaM = M({ roughness: .9 });
   const tulowie = new THREE.InstancedMesh(new THREE.BoxGeometry(0.40, 0.62, 0.32), kibicM, ILE);
-  const glowy = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 6, 5), glowaM, ILE);
+  const glowy = new THREE.InstancedMesh(Jakosc.p.glowyDetal
+    ? new THREE.SphereGeometry(0.115, 6, 5) : new THREE.IcosahedronGeometry(0.118, 0), glowaM, ILE);
   const kolor = new THREE.Color(), skora = new THREE.Color(), dummy = new THREE.Object3D();
   const paleta = [0x141b24, 0x1e2833, 0x3f1d1c, 0x1a3049, 0x5c5850, 0x0f151d, 0x33231a, 0x5e4b21, 0x18342a, 0x242c36];
   const cera = [0x8a6a4e, 0x745036, 0x9c7c5f, 0x574033];
@@ -1060,7 +1284,9 @@ function budujStadion(root) {
     }
     const pl = new THREE.PointLight(0xffeacb, 1.05, 195, 2);
     pl.position.set(x * 0.88, 34, z * 0.88); root.add(pl);
+    pl.visible = Jakosc.p.lampy; lampyMasztow.push(pl);
     root.add(g);
+    Jupitery.dodaj(root, g, x, z);
   });
 
   // wieża sędziego
@@ -1073,6 +1299,13 @@ function budujStadion(root) {
   szyba.position.set(0, 9.5, -1.85); wieza.add(szyba);
   wieza.lookAt(0, 0, 0);
   root.add(wieza);
+
+  // Statyczne bryły stadionu (setki słupków, kratownic, stopni trybun) łączymy
+  // w jedną siatkę na materiał. Każda osobna siatka to osobne wywołanie rysowania,
+  // a na starym komputerze to właśnie ich liczba, nie trójkąty, zjada klatki.
+  const doScalenia = root.children.filter(o => !przed.has(o) && !o.isLight && !o.isInstancedMesh &&
+    !o.isSprite && !o.userData.osobno);
+  scalSiatki(root, doScalenia, { cien: false, odbiera: true });
 }
 
 /* ---------- MASZYNA STARTOWA (taśma) ---------- */
@@ -1341,6 +1574,32 @@ function rurkaAB(ax, ay, az, bx, by, bz, r, mat, seg) {
   return m;
 }
 
+// Tarcza rozmytego koła i plama cienia — wspólne dla wszystkich motocykli.
+const GEO_ROZMYCIA = new THREE.CircleGeometry(1, 28);
+const texRozmycia = (() => {
+  const c = plotno(128, 128), x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0.00, 'rgba(40,44,50,0)');
+  g.addColorStop(0.10, 'rgba(60,64,70,.95)');
+  g.addColorStop(0.16, 'rgba(150,158,166,.45)');
+  g.addColorStop(0.30, 'rgba(120,128,136,.20)');
+  g.addColorStop(0.82, 'rgba(120,128,136,.17)');
+  g.addColorStop(0.87, 'rgba(190,198,205,.60)');
+  g.addColorStop(0.91, 'rgba(190,198,205,.45)');
+  g.addColorStop(0.93, 'rgba(30,32,36,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+})();
+const GEO_PLAMY = new THREE.PlaneGeometry(1.25, 2.5);
+const MAT_PLAMY = (() => {
+  const c = plotno(64, 128), x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 64, 4, 32, 64, 32);
+  g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.6, 'rgba(0,0,0,.30)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.save(); x.scale(1, 2); x.translate(0, -32); x.fillStyle = g; x.fillRect(0, 0, 64, 128); x.restore();
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+})();
+
 function budujMotocykl(z) {
   z.numer = z.numer || 1;
   const kaskKol = new THREE.Color(z.kask), kevlar = new THREE.Color(z.kevlar), pas = new THREE.Color(z.pas);
@@ -1547,6 +1806,28 @@ function budujMotocykl(z) {
   rurkaP(Pm(-0.18, 0.405, 0.11), Pm(-0.96, 0.350, 0.11), 0.007 * K, mSilnik, 5);
   rurkaP(Pm(-0.22, 0.43, -0.16), Pm(-0.22, 0.43, 0.19), 0.008 * K, mSilnik, 6);
 
+  // Maszyna to blisko stu drobnych brył. Te, które nie ruszają się względem
+  // siebie, scalamy: koła (obracają się w całości), zespół przedni (skręca
+  // w całości) i resztę motocykla. Z ok. 80 wywołań rysowania zostaje kilkanaście.
+  scalSiatki(tyl, tyl.children.slice(), { cien: true });
+  scalSiatki(przodK, przodK.children.slice(), { cien: true });
+  scalSiatki(przod, przod.children.filter(o => o !== przodK), { cien: true });
+  scalSiatki(mot, mot.children.filter(o => o !== tyl && o !== przod), { cien: true });
+
+  // Rozmyte koło: przy prędkości szprychy zlewają się w półprzezroczystą tarczę.
+  // Bez tego obracające się szprychy migotały i koło wyglądało, jakby stało.
+  const rozmycie = [];
+  if (Jakosc.p.rozmycieKol) for (const kolo of [tyl, przodK]) {
+    const t = new THREE.Mesh(GEO_ROZMYCIA, new THREE.MeshBasicMaterial({ map: texRozmycia, transparent: true,
+      opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    t.scale.setScalar(0.43 * K); t.rotation.y = Math.PI / 2; t.visible = false; t.userData.bezCienia = true;
+    kolo.add(t); rozmycie.push(t);
+  }
+  // Miękka plama cienia pod motocyklem — zastępuje mapę cieni na słabym sprzęcie.
+  const plama = new THREE.Mesh(GEO_PLAMY, MAT_PLAMY);
+  plama.rotation.x = -Math.PI / 2; plama.position.y = 0.03; plama.renderOrder = 1;
+  plama.userData.bezCienia = true; root.add(plama);
+
   /* ================== ZAWODNIK ==================
      Sylwetka budowana z brył o gładkim cieniowaniu: tułów jako profil obrotowy
      zwężony w talii i spłaszczony z przodu do tyłu, kończyny stożkowe z kulami
@@ -1660,8 +1941,12 @@ function budujMotocykl(z) {
     }
   }
 
-  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
-  root.userData = { przechyl, mot, przod, tyl, przodK, cz: CZ };
+  // Części zawodnika, które poruszają się razem (tułów, kask, dłoń, but), też
+  // scalamy — każda grupa zostaje, więc pozowanie działa bez zmian.
+  for (const gr of [tulow, glowa, CZ.dlon.L, CZ.dlon.P, CZ.but.L, CZ.but.P]) scalSiatki(gr, gr.children.slice(), { cien: true });
+
+  root.traverse(o => { if (o.isMesh) { o.castShadow = !o.userData.bezCienia; o.receiveShadow = false; } });
+  root.userData = { przechyl, mot, przod, tyl, przodK, cz: CZ, rozmycie, plama };
   return root;
 }
 
@@ -1737,6 +2022,168 @@ const Roost = (() => {
   };
 })();
 
+/* ---------- KURZ: chmury pyłu za motocyklami ----------
+   Duże, miękkie cząstki, które unoszą się i powoli rozwiewają. Zwykły
+   PointsMaterial nie ma przezroczystości na cząstkę (blaknięcie wychodziło
+   jako czernienie), więc shader jest własny: rozmiar i krycie dla każdej
+   cząstki osobno, mgła jak w reszcie sceny. */
+const Kurz = (() => {
+  const N = 260;          // stały bufor; poziom jakości decyduje, ile z niego używamy
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N * 3), alf = new Float32Array(N), roz = new Float32Array(N);
+  const vel = new Float32Array(N * 3), zyc = new Float32Array(N), zyc0 = new Float32Array(N);
+  const r0 = new Float32Array(N), a0 = new Float32Array(N);
+  for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aAlfa', new THREE.BufferAttribute(alf, 1));
+  geo.setAttribute('aRozm', new THREE.BufferAttribute(roz, 1));
+  const c = plotno(64, 64), x = c.getContext('2d');
+  // nieregularny kłąb zamiast idealnego koła
+  for (let k = 0; k < 7; k++) {
+    const cx = 32 + (Math.random() - .5) * 18, cy = 32 + (Math.random() - .5) * 18, r = 14 + Math.random() * 12;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(255,255,255,.34)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  }
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      mapa: { value: new THREE.CanvasTexture(c) },
+      barwa: { value: new THREE.Color(0xa58669) },
+      skala: { value: 400 }
+    }]),
+    vertexShader: `
+      attribute float aAlfa; attribute float aRozm;
+      uniform float skala; varying float vAlfa;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = aRozm * skala / max(-mvPosition.z, 0.5);
+        vAlfa = aAlfa;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform sampler2D mapa; uniform vec3 barwa; varying float vAlfa;
+      #include <fog_pars_fragment>
+      void main() {
+        float a = texture2D(mapa, gl_PointCoord).a * vAlfa;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(barwa, a);
+        #include <fog_fragment>
+      }`,
+    transparent: true, depthWrite: false, fog: true
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false; pts.renderOrder = 2;
+  let kursor = 0;
+  return {
+    mesh: pts,
+    // skala rozmiaru zależy od wysokości obrazu w pikselach i pola widzenia
+    wyczysc() { zyc.fill(0); alf.fill(0); for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999; geo.attributes.aAlfa.needsUpdate = true; geo.attributes.position.needsUpdate = true; },
+    ustawSkale(hPix) { mat.uniforms.skala.value = hPix / (2 * Math.tan(kam.fov * Math.PI / 360)); },
+    emituj(b, sila) {
+      if (!Jakosc.p.kurz || Math.random() * N > Jakosc.p.kurz) return;
+      const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
+      const i = kursor = (kursor + 1) % N;
+      pos[i * 3] = b.x - fx * 0.9 + (Math.random() - .5) * 0.6;
+      pos[i * 3 + 1] = 0.35 + Math.random() * 0.3;
+      pos[i * 3 + 2] = b.z - fz * 0.9 + (Math.random() - .5) * 0.6;
+      const bok = Math.sign(b.slipAng || 1) * (0.6 + Math.random());
+      vel[i * 3] = -fx * b.speed * 0.18 + Math.cos(b.psi) * bok;
+      vel[i * 3 + 1] = 0.25 + Math.random() * 0.5;
+      vel[i * 3 + 2] = -fz * b.speed * 0.18 - Math.sin(b.psi) * bok;
+      zyc[i] = zyc0[i] = 1.6 + Math.random() * 1.6;
+      r0[i] = 0.9 + Math.random() * 0.8;
+      a0[i] = Math.min(0.7, 0.32 + 0.45 * sila);
+      roz[i] = r0[i]; alf[i] = 0;
+    },
+    krok(dt) {
+      if (!Jakosc.p.kurz) { pts.visible = false; return; }
+      pts.visible = true;
+      const op = Math.pow(0.45, dt), opY = Math.pow(0.7, dt);
+      for (let i = 0; i < N; i++) {
+        if (zyc[i] <= 0) continue;
+        zyc[i] -= dt;
+        if (zyc[i] <= 0) { pos[i * 3 + 1] = -999; alf[i] = 0; continue; }
+        const t = 1 - zyc[i] / zyc0[i];                 // 0 → 1 przez życie cząstki
+        vel[i * 3] *= op; vel[i * 3 + 2] *= op; vel[i * 3 + 1] *= opY;
+        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
+        // szybkie pojawienie się, długie rozwiewanie, a chmura w tym czasie rośnie
+        roz[i] = r0[i] * (1 + t * 2.4);
+        alf[i] = a0[i] * (t < 0.1 ? t / 0.1 : (1 - t) / 0.9);
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.aAlfa.needsUpdate = true;
+      geo.attributes.aRozm.needsUpdate = true;
+    }
+  };
+})();
+
+/* ---------- JUPITERY: poświata lamp i snopy światła ----------
+   Same lampy to płaskie prostokąty — bez poświaty nie wyglądały na świecące.
+   Poświata to sprite z miękkim gradientem, dodawany do obrazu (additive),
+   a snop to stożek o słabym kryciu, widoczny na tle nocnego nieba. */
+const Jupitery = (() => {
+  const c = plotno(128, 128), x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,248,230,1)'); g.addColorStop(0.12, 'rgba(255,236,200,.85)');
+  g.addColorStop(0.35, 'rgba(255,214,160,.22)'); g.addColorStop(1, 'rgba(255,200,140,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const texPos = new THREE.CanvasTexture(c);
+  const matPos = new THREE.SpriteMaterial({ map: texPos, blending: THREE.AdditiveBlending, depthWrite: false,
+    transparent: true, fog: false, color: 0xffe9c8 });
+  // Snop: jasny przy lampie, zanika w stronę toru, a na brzegach stożka (gdzie
+  // patrzymy po stycznej) rozmywa się do zera — wtedy wygląda jak światło
+  // w zapylonym powietrzu, a nie jak szary klin.
+  const matSnop = new THREE.ShaderMaterial({
+    uniforms: { barwa: { value: new THREE.Color(0xffe2b8) }, krycie: { value: 0.16 } },
+    vertexShader: `
+      varying float vWzdl; varying vec3 vN; varying vec3 vOko;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vWzdl = uv.y; vN = normalize(normalMatrix * normal); vOko = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 barwa; uniform float krycie;
+      varying float vWzdl; varying vec3 vN; varying vec3 vOko;
+      void main() {
+        float brzeg = pow(abs(dot(normalize(vN), normalize(vOko))), 2.2);
+        float wzdl = pow(vWzdl, 1.8) * smoothstep(1.0, 0.96, vWzdl);
+        gl_FragColor = vec4(barwa * krycie * brzeg * wzdl, 1.0);
+      }`,
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide
+  });
+  const snopy = [], poswiaty = [];
+  return {
+    dodaj(root, maszt, x0, z0) {
+      const sp = new THREE.Sprite(matPos);
+      sp.position.set(x0, 27.4, z0); sp.scale.set(17, 13, 1);
+      sp.userData.osobno = true; root.add(sp); poswiaty.push(sp);
+      const sp2 = new THREE.Sprite(matPos);           // ostry rdzeń przy samej lampie
+      sp2.position.set(x0 * 0.985, 27.2, z0 * 0.985); sp2.scale.set(7, 5, 1);
+      sp2.userData.osobno = true; root.add(sp2); poswiaty.push(sp2);
+      // stożek od głowicy masztu w stronę środka toru
+      const dl = Math.hypot(x0, z0) * 0.78, wys = 27;
+      const l = Math.hypot(dl, wys);
+      const geo = new THREE.CylinderGeometry(2.2, 26, l, 18, 1, true);
+      geo.translate(0, -l / 2, 0);
+      const st = new THREE.Mesh(geo, matSnop);
+      st.position.set(x0, 26.8, z0);
+      st.lookAt(x0 * 0.22, 0, z0 * 0.22);
+      st.rotateX(-Math.PI / 2);                      // oś walca (+Y) na kierunek patrzenia
+      st.userData.osobno = true; st.renderOrder = 3;
+      root.add(st); snopy.push(st);
+      this.jakosc();
+    },
+    wyczysc() { snopy.length = 0; poswiaty.length = 0; },
+    jakosc() {
+      snopy.forEach(o => { o.visible = Jakosc.p.snopy; });
+      poswiaty.forEach(o => { o.visible = Jakosc.p.poswiata; });
+    }
+  };
+})();
+
 /* ---------- MONTAŻ ŚWIATA ---------- */
 const swiat = new THREE.Group(); scena.add(swiat);
 let meshTor = null, grpTasma = null, gotowyTor = false;
@@ -1744,22 +2191,25 @@ let meshTor = null, grpTasma = null, gotowyTor = false;
 // i taśmy muszą zostać przebudowane. Bez tego fizyka jeździ po nowym torze, a obraz
 // pokazuje stary — zawodnicy wjeżdżają na trybuny i stoją obok taśmy.
 function zbudujSwiat() {
-  if (gotowyTor && !G.torDoPrzebudowy) return;
+  if (gotowyTor && !G.torDoPrzebudowy && !G.stadionDoPrzebudowy) return;
   if (gotowyTor) {
     for (let i = swiat.children.length - 1; i >= 0; i--) {
       const o = swiat.children[i];
-      if (o === Roost.mesh) continue;
+      if (o === Roost.mesh || o === Kurz.mesh) continue;
       swiat.remove(o);
       if (o.traverse) o.traverse(x => { if (x.geometry && x.geometry.dispose) x.geometry.dispose(); });
     }
     KAM_TV.length = 0;                       // kamery TV liczone są z geometrii toru
+    lampyMasztow.length = 0; Jupitery.wyczysc();
   }
-  G.torDoPrzebudowy = false;
+  G.torDoPrzebudowy = false; G.stadionDoPrzebudowy = false;
   gotowyTor = true;
   meshTor = budujTor(); swiat.add(meshTor);
   budujStadion(swiat);
   grpTasma = budujTasme(swiat);
+  dopasujMaterialy(swiat);
   if (swiat.children.indexOf(Roost.mesh) < 0) swiat.add(Roost.mesh);
+  if (swiat.children.indexOf(Kurz.mesh) < 0) swiat.add(Kurz.mesh);
 }
 
 /* ---------- KAMERY ---------- */
@@ -1802,7 +2252,23 @@ function ustawKamere(b, dt) {
     kamStan.cel.set(b.x, 0.9, b.z);
   }
   if (G.kamera !== 1) kam.up.set(0, 1, 0);
+  // Drgania kamery: płynny szum, rosnący z prędkością i ślizgiem. Dodawany do
+  // punktu, na który patrzymy, a nie do pozycji — inaczej wygładzanie pozycji
+  // kumulowałoby go w powolne pływanie.
+  if (G.kamera !== 2 && b.down <= 0) {
+    const sl = clamp(Math.abs(b.slipAng) / 0.5, 0, 1);
+    const a = (clamp(b.speed / 30, 0, 1) * 0.022 + sl * 0.035) * (G.kamera === 1 ? 0.6 : 1);
+    const t = G.t;
+    kamStan.cel.x += a * (Math.sin(t * 23.1) + 0.6 * Math.sin(t * 37.7 + 1.3));
+    kamStan.cel.y += a * (Math.sin(t * 29.3 + 0.7) + 0.5 * Math.sin(t * 47.9));
+    kamStan.cel.z += a * (Math.sin(t * 19.7 + 2.1) + 0.6 * Math.sin(t * 41.3 + 0.4));
+  }
   kam.lookAt(kamStan.cel);
+  // Kamera za motocyklem przechyla się lekko razem z nim — łuk czuć w obrazie,
+  // a horyzont nadal zostaje czytelny.
+  kamStan.przechyl = (kamStan.przechyl || 0) +
+    ((G.kamera === 0 && b.down <= 0 ? b.roll * 0.15 : 0) - (kamStan.przechyl || 0)) * Math.min(1, dt * 3.5);
+  if (G.kamera === 0) kam.rotateZ(-kamStan.przechyl * odw);
   const fov = fovZPoziomego(G.kamera === 1 ? 104 : 92 + clamp(b.speed - 18, 0, 14) * 0.75);
   kam.fov += (fov - kam.fov) * Math.min(1, dt * 3);
   kam.updateProjectionMatrix();
@@ -1825,6 +2291,7 @@ function budujBieg() {
   G.surf = new Surface((Math.random() * 1e6) | 0);
   G.surf.preWear(STANY_TORU[G.tryb === 'mecz' ? stanToruBiegu(G.mecz.bieg) : G.stanToru]);
   xSlady.clearRect(0, 0, TXW, TXH);
+  Kurz.wyczysc();
   malujTor();
 
   const poz = POZIOMY[G.poziom];
@@ -1884,6 +2351,8 @@ function budujBieg() {
         });
       }
     }
+    if (zawodnikZModelu(m)) zawodnikZModelu(m).siatka.castShadow = Jakosc.p.cienZawodnika;
+    dopasujMaterialy(m);
     b.model = m; swiat.add(m);
     G.bikes.push(b);
   });
@@ -2286,13 +2755,26 @@ function aktualizujModele(dt) {
     ustawPostac(b, u.cz, dt, u.mot);
     m.visible = true;
 
+    // rozmyte koła: tarcza pojawia się od ok. 25 km/h
+    const ostrosc = clamp((b.speed - 7) / 14, 0, 1);
+    for (const t of u.rozmycie) { t.visible = ostrosc > 0.02; t.material.opacity = 0.75 * ostrosc; }
+    // plama cienia, gdy nie ma prawdziwych cieni; przesuwa się w stronę przechyłu
+    u.plama.visible = !Jakosc.p.cienie;
+    if (u.plama.visible) u.plama.position.x = -Math.sin(u.przechyl.rotation.z) * 0.55;
+
     // ziemia spod koła
     if (b.down <= 0 && b.dirtRate > 0.05 && b.speed > 4) {
-      const ile = Math.min(7, Math.round(b.dirtRate * 8 * (b.gracz ? 1.25 : 0.85)));
+      const ile = Math.min(7, Math.round(b.dirtRate * 8 * (b.gracz ? 1.25 : 0.85) * Jakosc.p.grudy));
       if (ile > 0) Roost.emituj(b, ile);
+      // pył unosi się za każdym szybkim motocyklem, a najmocniej w ślizgu,
+      // gdy tylne koło przesuwa się bokiem po luźnej nawierzchni
+      const sila = clamp(b.speed / 25, 0, 1) * (0.3 + 0.7 * clamp(Math.abs(b.slipAng) / 0.35, 0, 1)) *
+        clamp(0.5 + b.dirtRate, 0, 1.3);
+      if (Math.random() < dt * 16 * sila) Kurz.emituj(b, sila);
     }
   }
   Roost.krok(dt);
+  Kurz.krok(dt);
   Flagi.krok(G.t);
 }
 
@@ -2409,9 +2891,13 @@ function ustawPostac(b, C, dt, mot) {
   }
   window._wsk = add('line', { x1: 100, y1: 100, x2: 100, y2: 30, stroke: '#ffe7bc', 'stroke-width': 3.2, 'stroke-linecap': 'round' });
   add('circle', { cx: 100, cy: 100, r: 7, fill: '#1a232c', stroke: 'rgba(200,215,228,.5)', 'stroke-width': 1.5 });
+  let ostX = '', ostY = '';
   window._wskAng = (t) => {
     const [x, y] = pt(clamp(t, 0, 1), 72);
-    window._wsk.setAttribute('x2', x.toFixed(1)); window._wsk.setAttribute('y2', y.toFixed(1));
+    const sx = x.toFixed(1), sy = y.toFixed(1);
+    // atrybuty zmieniamy tylko, gdy wskazówka faktycznie drgnęła — każda zmiana to przerysowanie SVG
+    if (sx !== ostX) { window._wsk.setAttribute('x2', sx); ostX = sx; }
+    if (sy !== ostY) { window._wsk.setAttribute('y2', sy); ostY = sy; }
   };
 })();
 
@@ -2438,12 +2924,16 @@ let hudT = 0;
 function aktualizujHUD(dt) {
   const b = G.gracz; if (!b) return;
   window._wskAng(b.rpm / 12000);
-  el('kmh').textContent = Math.round(b.speed * 3.6);
+  // Zapisy do strony tylko przy zmianie wartości: każdy zapis to przeliczenie
+  // układu i przerysowanie, a na starym komputerze 60 razy na sekundę to dużo.
+  ustawTekst('kmh', Math.round(b.speed * 3.6));
   const sl = clamp(-b.slipAng / 0.9, -1, 1);
   const w = el('slizgWsk');
-  w.style.left = (50 + sl * 50) + '%';
+  const lewo = (50 + Math.round(sl * 100) / 2) + '%';
+  if (w.style.left !== lewo) w.style.left = lewo;
   const a = Math.abs(b.slipAng);
-  w.style.background = a > 0.72 ? '#e8332a' : (a > 0.42 ? '#f2c500' : '#7ee08e');
+  const barwa = a > 0.72 ? '#e8332a' : (a > 0.42 ? '#f2c500' : '#7ee08e');
+  if (w.dataset.b !== barwa) { w.style.background = barwa; w.dataset.b = barwa; }
 
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   // po upadku gracz nie musi czekać, aż AI dojedzie do końca
@@ -2465,22 +2955,25 @@ function aktualizujHUD(dt) {
   el('pozycja').style.display = G.tryb === 'trening' ? 'none' : '';
   if (G.tryb === 'trening') { if (G.telem) rysujTelemetrie(b); rysujCzasyTreningu(b); return; }
 
-  el('tabela').innerHTML = kol.map((x, i) => {
+  ustawHTML('tabela', kol.map((x, i) => {
     const luka = (i === 0 || x.finished) ? (x.finished ? czasTxt(x.finishT) : '—')
       : '+' + ((kol[0].total - x.total) / Math.max(x.speed, 8)).toFixed(1) + ' s';
     return `<div class="w${x.gracz ? ' ja' : ''}"><s>${i + 1}</s><i style="background:${kolorZaw(x)}"></i>
       <u>${nazwaZaw(x)}</u><em>${x.down > 0 ? 'upadek' : luka}</em></div>`;
-  }).join('');
+  }).join(''));
 
   const teraz = (G.faza === 'jazda' || G.faza === 'trening') ? G.t - b.lastLapT : 0;
   const ost = b.lapTimes.length ? b.lapTimes[b.lapTimes.length - 1] : null;
   const naj = b.lapTimes.length ? Math.min(...b.lapTimes) : null;
   if (naj !== null && (G.najlepsza === null || naj < G.najlepsza)) G.najlepsza = naj;
-  el('czasy').innerHTML =
+  ustawHTML('czasy',
     `bieżąca <b>${czasTxt(Math.max(0, teraz))}</b><br>` +
     `ostatnia <b>${czasTxt(ost)}</b><br>` +
-    `najlepsza <b class="naj">${czasTxt(naj)}</b>`;
+    `najlepsza <b class="naj">${czasTxt(naj)}</b>`);
 }
+const _hudCache = {};
+function ustawTekst(id, v) { v = String(v); if (_hudCache[id] !== v) { _hudCache[id] = v; el(id).textContent = v; } }
+function ustawHTML(id, v) { if (_hudCache[id] !== v) { _hudCache[id] = v; el(id).innerHTML = v; } }
 
 /* ---------- TELEMETRIA: liczby, na których stroi się mechanikę ---------- */
 function rysujTelemetrie(b) {
@@ -2522,10 +3015,10 @@ function rysujCzasyTreningu(b) {
   const d = G.delta;
   const dTxt = d === null ? '' :
     `<br>strata <b class="${d > 0 ? '' : 'naj'}">${d > 0 ? '+' : ''}${d.toFixed(2)}</b>`;
-  el('czasy').innerHTML =
+  ustawHTML('czasy',
     `bieżąca <b>${czasTxt(Math.max(0, teraz))}</b><br>` +
     `ostatnia <b>${czasTxt(ost)}</b><br>` +
-    `najlepsza <b class="naj">${czasTxt(naj)}</b>` + dTxt;
+    `najlepsza <b class="naj">${czasTxt(naj)}</b>` + dTxt);
 }
 
 /* ======================= PRZEBIEG BIEGU ======================= */
@@ -3273,25 +3766,94 @@ function rysujKarte() {
 /* ======================= ZAWODNIK Z MODELU ======================= */
 // Model wczytuje się w tle. Dopóki nie jest gotowy — albo gdyby się nie wczytał —
 // gra używa zawodnika składanego z brył, więc nic nie przestaje działać.
+// Na niskim poziomie grafiki modelu w ogóle nie pobieramy (ok. 4,5 MB i kilkaset
+// milisekund malowania kevlaru) — wczytuje się dopiero, gdy będzie potrzebny.
 G.model3d = false;
-if (typeof Zawodnik3D !== 'undefined') {
+function wczytajModel() {
+  if (G.model3dLaduje || typeof Zawodnik3D === 'undefined') return;
+  G.model3dLaduje = true;
   Zawodnik3D.wczytaj('modele/zawodnik.gltf', 'modele/tekstury/faktura.png', 'modele/tekstury/normalna.png')
     .then(() => { G.model3d = true; console.log('zawodnik 3D gotowy'); })
     .catch(e => console.warn('zawodnik 3D niedostępny, zostaje model z brył:', e && e.message));
 }
+G.zawodnikModel = Jakosc.p.model3d;
+if (G.zawodnikModel) wczytajModel();
+
+/* ======================= JAKOŚĆ GRAFIKI ======================= */
+const zawodnikZModelu = m => m.userData.mot && m.userData.mot.userData.zaw3d;
+function zastosujJakosc() {
+  dopasujMaterialy(scena);
+  swiat.traverse(o => { if (o.userData.tylkoLepsza) o.visible = !Jakosc.p.prosteMaterialy; });
+  G.bikes.forEach(b => { const z = zawodnikZModelu(b.model); if (z) z.siatka.castShadow = Jakosc.p.cienZawodnika; });
+  ustawCienie();
+  Jupitery.jakosc();
+  Jakosc.stylStrony();
+  resize();
+}
+Jakosc.naZmiane((poziom, co) => {
+  if (co === 'skala') { resize(); return; }
+  zastosujJakosc();
+  G.stadionDoPrzebudowy = true;          // liczba kibiców — od następnego biegu
+  G.zawodnikModel = Jakosc.p.model3d;
+  if (G.zawodnikModel) wczytajModel();
+  odswiezMenuGrafiki();
+  if (co === 'poziom' && G.faza !== 'menu')
+    pokazKomunikat('GRAFIKA: ' + NAZWY_GRAFIKI[poziom].toUpperCase(), 'dopasowana do wydajności komputera', 2000);
+});
+const NAZWY_GRAFIKI = { niska: 'niska', srednia: 'średnia', wysoka: 'wysoka' };
+function odswiezMenuGrafiki() {
+  const box = el('grafika'); if (!box) return;
+  const tryb = Jakosc.auto ? 'auto' : Jakosc.poziom;
+  box.querySelectorAll('.opcja').forEach(o => o.setAttribute('aria-pressed', o.dataset.v === tryb ? 'true' : 'false'));
+  const info = el('grafikaInfo');
+  if (info) {
+    let t = Jakosc.auto ? 'Automatycznie: ' + NAZWY_GRAFIKI[Jakosc.poziom] + '. ' : '';
+    if (Jakosc.p.antialias !== Jakosc.p0.antialias) t += 'Wygładzanie krawędzi zmieni się po odświeżeniu strony.';
+    info.textContent = t;
+  }
+}
+
+// Scena jest zasłonięta, gdy widać menu albo którykolwiek ekran trybu meczu —
+// mają nieprzezroczyste tło, więc rysowanie 3D pod nimi to czysta strata.
+const ZASLONY = ['menu', 'wyborDruzyn', 'ekranProgramu', 'planszaBiegu', 'wynikBiegu', 'kartaMeczu', 'decyzjaTrenera'].map(el);
+const scenaZaslonieta = () => ZASLONY.some(e => e && !e.hidden);
+
+/* ---------- licznik klatek (klawisz F) ---------- */
+const licznikFps = (() => {
+  const d = document.createElement('div');
+  d.id = 'licznikFps'; d.hidden = true;
+  document.body.appendChild(d);
+  let t = 0;
+  return {
+    przelacz() { d.hidden = !d.hidden; },
+    krok(dt) {
+      if (d.hidden || (t -= dt) > 0) return;
+      t = 0.5;
+      d.textContent = Math.round(Jakosc.fps) + ' kl/s · ' + NAZWY_GRAFIKI[Jakosc.poziom] +
+        (Jakosc.skala < 1 ? ' · ' + Math.round(Jakosc.skala * 100) + '%' : '') +
+        ' · ' + renderer.info.render.calls + ' wyw.';
+    }
+  };
+})();
 
 /* ======================= PĘTLA GŁÓWNA ======================= */
-let ostatni = performance.now(), malujT = 0;
+let ostatni = performance.now(), malujT = 0, klatkiPauzy = 0;
 function petla(teraz) {
   requestAnimationFrame(petla);
-  let dt = (teraz - ostatni) / 1000; ostatni = teraz;
+  const ms = teraz - ostatni;
+  let dt = ms / 1000; ostatni = teraz;
   dt = Math.max(0, Math.min(dt, 0.05));   // odporność na skoki zegara
+  const zaslonieta = scenaZaslonieta();
+  Jakosc.pomiar(ms, !zaslonieta && !G.pauza && G.faza !== 'menu');
+  licznikFps.krok(dt);
 
-  if (G.faza === 'menu') {
-    kameraMenu(dt);
-    renderer.render(scena, kam);
+  if (G.faza === 'menu' || zaslonieta) {
+    // pod menu nic nie widać — nie liczymy i nie rysujemy sceny
+    if (!zaslonieta) { kameraMenu(dt); rysuj(); }
     return;
   }
+  // na pauzie obraz stoi — wystarczy narysować go raz
+  if (G.pauza) { if (klatkiPauzy++ > 1) return; } else klatkiPauzy = 0;
   if (!G.pauza) {
     aktualizujFaze(dt);
     if (G.faza !== 'wynik' && G.faza !== 'tasma') {
@@ -3302,7 +3864,7 @@ function petla(teraz) {
     }
     aktualizujModele(dt);
     malujT -= dt;
-    if (malujT <= 0) { malujT = 0.28; malujTor(); }
+    if (malujT <= 0) { malujT = Jakosc.p.torCo; malujTor(); }
     Audio_.aktualizuj();
   }
   const cel = G.gracz && G.gracz.down <= 0 ? G.gracz : (kolejnosc()[0] || G.gracz);
@@ -3317,9 +3879,27 @@ function petla(teraz) {
     } else ustawKamere(cel, dt);
   }
   aktualizujHUD(dt);
-  slonce.target.position.set(cel ? cel.x : 0, 0, cel ? cel.z : 0);
-  slonce.position.set((cel ? cel.x : 0) + 46, 92, (cel ? cel.z : 0) + 38);
+  // Światło kierunkowe (i jego kamera cienia) jedzie za obserwowanym zawodnikiem.
+  // Pozycję zaokrąglamy do rozmiaru texela mapy cieni — inaczej krawędzie cieni
+  // migotały przy każdym przesunięciu.
+  const P = Jakosc.p, tx = P.cienie ? (2 * P.cienZasieg / P.cienMapa) : 0.01;
+  const cx = cel ? Math.round(cel.x / tx) * tx : 0, cz = cel ? Math.round(cel.z / tx) * tx : 0;
+  slonce.target.position.set(cx, 0, cz);
+  slonce.position.set(cx + 46, 92, cz + 38);
+  winieta(cel);
+  rysuj();
+}
+function rysuj() {
+  Kurz.ustawSkale(renderer.domElement.height);
   renderer.render(scena, kam);
+}
+// Przyciemnienie brzegów kadru narasta z prędkością — w CSS, więc nic nie kosztuje.
+const _win = el('winieta');
+function winieta(b) {
+  if (!_win) return;
+  const v = b && G.kamera !== 2 ? clamp((b.speed - 14) / 16, 0, 1) : 0;
+  const o = (0.35 + 0.4 * v).toFixed(2);
+  if (_win.style.opacity !== o) _win.style.opacity = o;
 }
 
 /* ======================= MENU ======================= */
@@ -3342,6 +3922,13 @@ function budujMenu() {
     c.querySelectorAll('.pole').forEach(q => q.classList.toggle('wybrany', q === p));
   }));
   c.querySelector('.pole').click();
+
+  const gr = el('grafika');
+  if (gr) gr.querySelectorAll('.opcja').forEach(o => o.addEventListener('click', () => {
+    Jakosc.ustaw(o.dataset.v);
+    odswiezMenuGrafiki();
+  }));
+  odswiezMenuGrafiki();
 
   const grupy = { poziom: 'poziom', tor: 'stanToru', okrazenia: 'okrazen' };
   for (const id in grupy) {
@@ -3409,7 +3996,7 @@ if (matchMedia('(pointer:coarse)').matches) {
 
 /* ======================= START ======================= */
 function boot() {
-  resize();
+  zastosujJakosc();
   zbudujSwiat();
   malujTor();
   budujMenu();
