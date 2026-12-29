@@ -44,11 +44,16 @@ const Animacja = (() => {
     upadek:  [0.02, 0.77, -0.17, 0.86, 0.07, 0.00, 0.20, 0.30, 0.30, P_X, P_Z, 0.10, 0, -P_X, P_Z, 0.10, 0, 0.20, 0.16]
   };
   const NAZWY = Object.keys(pozy);
-  /* Punkty, których trzyma się zawodnik. Domyślne pasują do obecnego motocykla;
-     nowy model podaje własne przez ustawKotwy (js/motocykl.js).
+  /* Punkty, których trzyma się zawodnik. Domyślne pasują do zawodnika z brył;
+     model podaje własne przez ustawKotwy (js/motocykl.js).
      but — o ile grubsza jest podeszwa, palce — o ile stopa ma stać bardziej płasko. */
   const KT = { podX: P_X, podY: P_Y, podZ: P_Z, chwX: 0.312, chwY: 1.078, chwZ: -0.0245, but: 0, palce: 0, os: 0.336 };   // os: wysokość osi kół, czyli promień koła
+  const KT0 = Object.assign({}, KT), pozy0 = JSON.stringify(pozy);
+  // bez argumentu wraca do punktów domyślnych (motocykl i zawodnik z brył)
   function ustawKotwy(k) {
+    const p0 = JSON.parse(pozy0); for (const n of NAZWY) pozy[n] = p0[n];
+    Object.assign(KT, KT0);
+    if (!k) return;
     for (const n of NAZWY) for (const [ix, iz, zn] of [[9, 10, 1], [13, 14, -1]]) {
       const q = pozy[n]; if (q[ix] !== zn * KT.podX) continue;            // tylko stopy stojące na podnóżku
       q[ix] = zn * k.podX; q[iz] += k.podZ - KT.podZ;

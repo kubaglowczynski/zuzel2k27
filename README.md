@@ -5,7 +5,8 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
 ## Co jest w środku
 
     index.html          gra — tryb biegu, treningu i meczu ligowego
-    podglad.html        podgląd modelu zawodnika z proceduralnym kevlarem
+    test-modelu.html    motocykl i zawodnik z bliska: animacje, widoki, zgłaszanie uwag
+    podglad.html        podgląd poprzedniego modelu zawodnika (gra go już nie używa)
     js/gra.js           cały kod gry
     js/jakosc.js        poziomy grafiki i automatyczne dopasowanie do sprzętu
     js/swiatlo.js       oświetlenie, odbicia, cienie masztów, tonacja obrazu
@@ -13,8 +14,11 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/stadion-glowny.js  główny stadion gry
     js/animacja.js      ruch zawodnika i motocykla: pozy, bezwładność, praca kół
     js/ai.js            rywale: technika jazdy i taktyka
-    js/kevlar.js        malowanie kombinezonu na atlasie modelu
-    modele/             siatka zawodnika (glTF) i tekstury
+    js/motocykl.js      motocykl budowany w kodzie i jego malowanie
+    js/zuzlowiec.js     zawodnik: kombinezon, kask, buty
+    js/zawodnik3d.js    ustawianie kości zawodnika do pozy
+    js/kevlar.js        kombinezon poprzedniego modelu, tylko dla podglad.html
+    modele/             siatki zawodnika i tekstury
 
 ## Uruchomienie w VS Code (zalecane)
 
@@ -34,14 +38,13 @@ przeładowywałby stronę przy każdym dotknięciu tekstury.
 
 ## Uruchomienie bez VS Code
 
-`index.html` otworzysz zwykłym dwuklikiem — gra nie wczytuje plików z dysku.
-
-`podglad.html` **wymaga serwera**, bo przeglądarka blokuje wczytywanie modelu
-z adresu `file://`. Wystarczy jedna komenda w katalogu projektu:
+Gra i strony podglądu **wymagają serwera**, bo przeglądarka blokuje wczytywanie
+modelu z adresu `file://` (otwarta dwuklikiem gra ruszy, ale na modelu z brył).
+Wystarczy jedna komenda w katalogu projektu:
 
     python3 -m http.server 8000
 
-potem `http://localhost:8000/podglad.html`. Alternatywnie `npx serve`.
+potem `http://localhost:8000/index.html`. Alternatywnie `npx serve`.
 
 ## Publikacja na GitHub Pages
 
@@ -65,32 +68,28 @@ serwuje je po HTTPS, więc znika problem z `file://`.
 - Git LFS nie jest potrzebny przy tych rozmiarach.
 - Po wypchnięciu zmian odświeżenie strony potrafi potrwać minutę.
 
-## Zawodnik w grze
+## Motocykl i zawodnik
 
-Gra używa modelu z `modele/` zamiast zawodnika składanego z walców i kul.
-Model wczytuje się w tle przy starcie; **dopóki nie jest gotowy — albo gdyby
-się nie wczytał — gra działa dalej na zawodniku z brył**, więc nic nie przestaje
-działać. Klawisz **N** przełącza między jednym a drugim (zmiana od następnego
-biegu), co przydaje się do porównania i na słabszym sprzęcie. Na niskim
-poziomie grafiki model w ogóle nie jest pobierany, dopóki nie będzie potrzebny.
+Motocykl w całości powstaje w kodzie (`js/motocykl.js`), a zawodnik z siatki
+`modele/zuzlowiec.glb` (na niskiej grafice `zuzlowiec-lekki.glb`), do której
+`js/zuzlowiec.js` dokłada kask. Kombinezon, kask i osłony są malowane w locie:
+barwa klubu, barwa dodatkowa na lamówkach, kolor kasku, numer i nazwisko.
+Sponsorzy są zmyśleni.
 
-Pozowanie korzysta z tych samych punktów, które gra liczyła dotąd: biodra na
-siodle, kierunek tułowia, manetki obracające się razem z kierownicą i podnóżki.
-Reakcja na ślizg, przechył, gaz i upadek jest więc identyczna — zmienia się
-wyłącznie bryła.
+Model wczytuje się w tle. **Dopóki nie jest gotowy — albo gdyby się nie wczytał —
+gra używa motocykla i zawodnika z prostych brył.** Klawisz **N** przełącza między
+jednym a drugim od następnego biegu. Gotowe maszyny czekają w zapasie (`Garaz`
+w `js/gra.js`, najwyżej osiem), więc powtórka biegu nie maluje ich od nowa.
 
-**Uwaga: `index.html` nie otworzy się już dwuklikiem**, bo wczytuje model
-z dysku. Potrzebny jest serwer — Live Server w VS Code albo `python3 -m http.server`.
+Punkty, których trzyma się zawodnik (manetki, podnóżki, wysokość osi), podaje
+`Motocykl.KOTWY`. Po zmianie kształtu motocykla wystarczy poprawić je tam.
 
-## Model zawodnika
+`test-modelu.html` pokazuje to samo z bliska; kliknięta część dostaje numer
+i pole na uwagę. Tak jak gra wymaga serwera: Live Server w VS Code albo
+`python3 -m http.server`.
 
-Postać z Mixamo, 49 867 trójkątów, szkielet 66 kości w standardzie
-`mixamorig`. Kombinezon nie jest malowany ręcznie — `js/kevlar.js` liczy
-z wag skórowania, która część atlasu odpowiada której partii ciała, i
-przemalowuje ją w barwy klubu, zachowując jasność oryginału jako fakturę.
-
-Tekstury źródłowe (4096 px, 42 MB) zostały zredukowane do 1024 px i 4,5 MB
-bez zauważalnej straty — z rozproszenia potrzebna jest tylko jasność.
+Siatka ciała to przerobiony model „Racer Bike/Car” (Subhash5922j, Sketchfab,
+CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowania.
 
 ## Gdy podgląd nie wczytuje modelu
 
@@ -124,7 +123,7 @@ licznik klatek, bieżący poziom i liczbę wywołań rysowania.
 | światło masztów | złożone do sondy, liczone w wierzchołkach | 4 lampy na piksel, połysk | 4 lampy na piksel, połysk |
 | odbicia stadionu | na metalu | chrom, lakier, kaski, kevlar | chrom, lakier, kaski, kevlar |
 | cienie | 4 rzuty sylwetki od masztów | mapa 1024 + 3 rzuty sylwetki | miękkie, mapa 2048, także zawodnika + 3 rzuty |
-| zawodnik | z brył | model 3D | model 3D |
+| motocykl i zawodnik | lżejsza siatka (ok. 1/3 trójkątów) | pełny model | pełny model |
 | kibice (najwyżej) | 3400 | 6500 | 8800 |
 | siatka nad bandą, kurz, snopy światła, rozmyte koła | — | tak | tak |
 
@@ -235,10 +234,3 @@ Co zostało zrobione pod kątem starych komputerów:
 
 Wygładzanie krawędzi zmienia się dopiero po odświeżeniu strony — to ustawienie
 kontekstu WebGL.
-
-## Nowy model zawodnika i motocykla (w przygotowaniu)
-
-`test-modelu.html` pokazuje nowy motocykl (`js/motocykl.js`) i zawodnika (`js/zuzlowiec.js`,
-`modele/zuzlowiec.glb`) w animacjach z gry. Gra jeszcze ich nie używa. Stronę trzeba otwierać przez serwer,
-na przykład `python3 -m http.server`. Siatka ciała to przerobiony model „Racer Bike/Car”
-(Subhash5922j, Sketchfab, CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowania.

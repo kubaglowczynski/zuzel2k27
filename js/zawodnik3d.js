@@ -1,100 +1,63 @@
 /* =====================================================================
-   ZAWODNIK Z MODELU glTF
+   POZOWANIE ZAWODNIKA Z MODELU
 
-   Zastępuje zawodnika składanego z brył. Model wczytujemy RAZ, a potem
-   klonujemy go dla każdego motocykla — każdy klon dostaje własny szkielet
-   i własną teksturę kevlaru w barwach klubu.
-
-   Pozowanie korzysta z tych samych punktów, które gra liczyła dotąd dla
-   zawodnika z walców: biodra na siodle, kierunek tułowia, manetki
-   (obracające się razem z kierownicą) i podnóżki. Dzięki temu zachowanie
-   w ślizgu, przechyle i przy upadku zostaje bez zmian.
+   Ustawia kości zawodnika zbudowanego w js/zuzlowiec.js. Korzysta z tych
+   samych punktów, które js/animacja.js liczy dla zawodnika z brył: biodra
+   na siodle, kierunek tułowia, manetki (obracające się razem z kierownicą)
+   i podnóżki.
 
    Wszystko liczone jest w przestrzeni ŚWIATA, bo kości mają w niej swoje
    macierze — cele podawane w układzie motocykla przeliczamy na świat.
    ===================================================================== */
 
-const Zawodnik3D = {
-  gotowy: false, blad: null, baza: null,
+const Zawodnik3D = { pozuj(z, rodzic, d) { pozujModel(z, rodzic, d); } };
 
-  wczytaj(sciezkaModelu, fakturaPNG, normalnaPNG) {
-    return wczytajZawodnika(sciezkaModelu, fakturaPNG, normalnaPNG)
-      .then(z => { this.baza = z; this.gotowy = true; return z; })
-      .catch(e => { this.blad = e && e.message ? e.message : String(e); throw e; });
-  },
-
-  // Klon dla jednego motocykla. rodzic to grupa motocykla, więc zawodnik
-  // jeździ razem z maszyną bez żadnego dodatkowego przeliczania.
-  stworz(rodzic, opcje) {
-    if (!this.gotowy || !THREE.SkeletonUtils) return null;
-    const klon = THREE.SkeletonUtils.clone(this.baza.scena);
-    klon.scale.setScalar(this.baza.skala);
-    let siatka = null;
-    klon.traverse(o => { if (o.isSkinnedMesh) siatka = o; });
-    if (!siatka) return null;
-    siatka.frustumCulled = false;      // szkielet psuje wyliczoną kulę otaczającą
-    siatka.material = new THREE.MeshStandardMaterial({
-      map: this.baza.tekstura(opcje),
-      normalMap: this.baza.mapaNorm,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.62, metalness: 0.0, skinning: true
-    });
-    rodzic.add(klon);
-    const K = {};
-    siatka.skeleton.bones.forEach(b => K[bezPrzedrostka(b.name)] = b);
-    const z = { klon, siatka, K, spoczynek: null };
-    // Palce zaciskamy RAZ, przy budowie. W biegu nie zmieniają układu, a
-    // liczenie ich sześćdziesiąt razy na klatkę byłoby marnotrawstwem.
-    rodzic.updateMatrixWorld(true);
-    zacisnij(z, 'Left'); zacisnij(z, 'Right');
-    z.spoczynek = siatka.skeleton.bones.map(b => b.quaternion.clone());
-    return z;
-  },
-
-  usun(rodzic, z) {
-    if (!z) return;
-    rodzic.remove(z.klon);
-    if (z.siatka.material.map) z.siatka.material.map.dispose();
-    z.siatka.material.dispose();
-  },
-
-  pozuj(z, rodzic, d) { pozujModel(z, rodzic, d); }
-};
+// Program eksportujący dopisuje kościom przedrostek i numer: „mixamorig6Hips_01" to Hips.
+function bezPrzedrostka(nazwa) {
+  return String(nazwa).replace(/^.*?mixamorig\d*:?/i, '').replace(/_\d+$/, '');
+}
 
 /* ---------- narzędzia obrotu w przestrzeni świata ---------- */
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
 
+/* Pozowanie obraca kilkanaście kości, a każda ciągnie za sobą potomstwo. Palce i kask
+   niczego tu nie wyznaczają, więc ich macierze przelicza dopiero rysowanie sceny.
+   Macierze przodków są zawsze świeże — nie trzeba po nie wracać do korzenia. */
+const _dp = new THREE.Vector3(), _ds = new THREE.Vector3();
+const obrotSwiata = (o, q) => { o.matrixWorld.decompose(_dp, q, _ds); return q; };
+const PALEC = /Hand(Index|Middle|Ring|Pinky|Thumb)/;
+function odswiez(k) {
+  k.updateMatrix(); k.matrixWorld.multiplyMatrices(k.parent.matrixWorld, k.matrix);
+  for (const d of k.children) if (d.isBone && !(d.palec === undefined ? d.palec = PALEC.test(d.name) && !PALEC.test(k.name) : d.palec)) odswiez(d);
+}
+
 function obrocWSwiecie(kosc, os, kat) {
   if (!kosc || !kosc.parent) return;
-  const qP = kosc.parent.getWorldQuaternion(_q1).invert();
-  const qW = kosc.getWorldQuaternion(_q2);
+  const qP = obrotSwiata(kosc.parent, _q1).invert();
+  const qW = obrotSwiata(kosc, _q2);
   kosc.quaternion.copy(qP.multiply(_q3.setFromAxisAngle(os, kat)).multiply(qW));
-  kosc.updateWorldMatrix(false, true);
+  odswiez(kosc);
 }
 
 // Kości Mixamo mają oś wzdłuż lokalnego +Y — kierujemy ją na zadany punkt.
 function celujKosc(kosc, cel) {
   if (!kosc || !kosc.parent) return;
-  kosc.updateWorldMatrix(true, false);
   const poz = _v1.setFromMatrixPosition(kosc.matrixWorld);
   const kier = _v2.copy(cel).sub(poz);
   if (kier.lengthSq() < 1e-10) return;
   kier.normalize();
-  const qW = kosc.getWorldQuaternion(_q1).clone();
+  const qW = obrotSwiata(kosc, _q1).clone();
   const os = _v3.set(0, 1, 0).applyQuaternion(qW).normalize();
   const nowy = _q2.setFromUnitVectors(os, kier).multiply(qW);
-  const qP = kosc.parent.getWorldQuaternion(_q3).invert();
+  const qP = obrotSwiata(kosc.parent, _q3).invert();
   kosc.quaternion.copy(qP.multiply(nowy));
-  kosc.updateWorldMatrix(false, true);
+  odswiez(kosc);
 }
 
 function ikDwie(gorna, dolna, koniec, cel, biegun) {
   if (!gorna || !dolna || !koniec) return;
-  gorna.updateWorldMatrix(true, false);
-  dolna.updateWorldMatrix(true, false);
-  koniec.updateWorldMatrix(true, false);
   const A = _v1.setFromMatrixPosition(gorna.matrixWorld).clone();
   const B = _v2.setFromMatrixPosition(dolna.matrixWorld);
   const C = _v3.setFromMatrixPosition(koniec.matrixWorld);
@@ -117,8 +80,8 @@ function ikDwie(gorna, dolna, koniec, cel, biegun) {
 function obrocDlon(z, strona, osRury) {
   const dlon = z.K[strona + 'Hand'], wsk = z.K[strona + 'HandIndex1'], maly = z.K[strona + 'HandPinky1'];
   if (!dlon || !wsk || !maly) return;
-  dlon.updateWorldMatrix(true, false); wsk.updateWorldMatrix(true, false); maly.updateWorldMatrix(true, false);
-  const osD = _v1.set(0, 1, 0).applyQuaternion(dlon.getWorldQuaternion(_q1)).normalize().clone();
+  wsk.updateWorldMatrix(false, false); maly.updateWorldMatrix(false, false);
+  const osD = _v1.set(0, 1, 0).applyQuaternion(obrotSwiata(dlon, _q1)).normalize().clone();
   const kostki = _v2.setFromMatrixPosition(wsk.matrixWorld).sub(_v3.setFromMatrixPosition(maly.matrixWorld));
   kostki.addScaledVector(osD, -kostki.dot(osD));
   if (kostki.lengthSq() < 1e-10) return;
@@ -161,18 +124,25 @@ const _cel1 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _p2 = new THREE.Ve
 const _oX = new THREE.Vector3(), _oY = new THREE.Vector3(), _oZ = new THREE.Vector3(), _os = new THREE.Vector3(), _uW = new THREE.Vector3();
 const _qM = new THREE.Quaternion();
 
+// od grupy zawodnika w dół: węzły pośrednie i szkielet
+function odKorzenia(z) {
+  const k = z.klon; k.updateMatrix(); k.matrixWorld.multiplyMatrices(k.parent.matrixWorld, k.matrix);
+  if (!z.droga) { z.droga = []; for (let o = z.K.Hips; o !== k; o = o.parent) z.droga.unshift(o); }
+  for (const o of z.droga) { if (o === z.K.Hips) odswiez(o); else { o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); } }
+}
 function pozujModel(z, rodzic, d) {
   const K = z.K, bones = z.siatka.skeleton.bones;
   for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(z.spoczynek[i]);
 
   // biodra na siodle — przesuwamy cały klon, bo obrót kręgosłupa ich nie rusza
   z.klon.position.set(0, 0, 0);
-  rodzic.updateMatrixWorld(true);
+  rodzic.updateWorldMatrix(true, false);
+  odKorzenia(z);
   rodzic.worldToLocal(_cel1.setFromMatrixPosition(K.Hips.matrixWorld));
   z.klon.position.set(d.bx - _cel1.x, d.by - _cel1.y, d.bz - _cel1.z);
-  rodzic.updateMatrixWorld(true);
+  odKorzenia(z);
 
-  rodzic.getWorldQuaternion(_qM);
+  obrotSwiata(rodzic, _qM);
   const doSwiata = (v, x, y, z2) => rodzic.localToWorld(v.set(x, y, z2));
   _oX.set(1, 0, 0).applyQuaternion(_qM); _oY.set(0, 1, 0).applyQuaternion(_qM); _oZ.set(0, 0, 1).applyQuaternion(_qM);
 
@@ -203,8 +173,8 @@ function pozujModel(z, rodzic, d) {
   // z prostym tułowiem. Jeśli ręce nie sięgają manetek, tułów dochyla się resztą.
   let dochyl = 0;
   for (let i = 0; i < 2; i++) {
-    const dl = d.wiwat > 0.05 ? 0 : K.LeftArm.getWorldPosition(_p1).distanceTo(doSwiata(_p2, nlx, nly, nlz));
-    const dp = K.RightArm.getWorldPosition(_p1).distanceTo(doSwiata(_p2, npx, npy, npz));
+    const dl = d.wiwat > 0.05 ? 0 : _p1.setFromMatrixPosition(K.LeftArm.matrixWorld).distanceTo(doSwiata(_p2, nlx, nly, nlz));
+    const dp = _p1.setFromMatrixPosition(K.RightArm.matrixWorld).distanceTo(doSwiata(_p2, npx, npy, npz));
     const brak = Math.max(dl, dp) - 0.515;
     if (brak <= 0) break;
     const kat = Math.min(0.35, brak * 2.6);
@@ -240,6 +210,5 @@ function pozujModel(z, rodzic, d) {
 function celujWzdluz(kosc, x, y, z2) {
   if (!kosc) return;
   _p1.set(x, y, z2).applyQuaternion(_qM);
-  kosc.updateWorldMatrix(true, false);
   celujKosc(kosc, _p2.setFromMatrixPosition(kosc.matrixWorld).add(_p1));
 }

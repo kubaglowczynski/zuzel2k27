@@ -44,7 +44,11 @@ const Malowanie = {
     x.lineWidth = 1; for (let i = 0; i < ile / 9; i++) { x.strokeStyle = `rgba(255,255,255,${.10 * k * L()})`; const a = L() * w, b = L() * h; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (L() - .5) * w * .12, b + (L() - .5) * h * .05); x.stroke(); }
   },
   // barwy zawodnika uzupełnione o wartości pochodne
-  barwy(o) { const q = Object.assign({ baza: '#15171c', akcent: '#1450c8', lamowka: '#d3202b', kask: '#1450c8', numer: 7, nazwisko: 'RYDZ', ziarno: 1 }, o); if (this.jasnosc(q.lamowka) < .12) q.lamowka = '#8a9099'; return q; }
+  barwy(o) { const q = Object.assign({ baza: '#15171c', akcent: '#1450c8', lamowka: '#d3202b', kask: '#1450c8', numer: 7, nazwisko: 'RYDZ', ziarno: 1 }, o); if (this.jasnosc(q.lamowka) < .12) q.lamowka = '#8a9099';
+    // lamówka zlewająca się z barwą główną: biała albo czerwona
+    if (this.blisko(q.lamowka, q.akcent)) q.lamowka = this.jasnosc(q.akcent) > .5 ? '#d3202b' : '#f2f2ee';
+    return q; },
+  blisko(a, b) { const f = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), p = f(a), q = f(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 90; }
 };
 
 const Zuzlowiec = (() => {
@@ -196,7 +200,7 @@ const Zuzlowiec = (() => {
   const otwor = (t, k) => { const c = Math.cos(t), s = Math.sin(t), e = .74; const a = 1.06 * k * Math.sign(c) * Math.pow(Math.abs(c), e); let y = .051 * k * Math.sign(s) * Math.pow(Math.abs(s), e) + .004; if (s < 0) y += .020 * Math.exp(-a * a / .045) * Math.abs(s); return [a, y]; };
 
   function budujKask(o, R) {
-    const B = new Bryla(), k = kolorLin;
+    const B = new Bryla(o.gestosc), k = kolorLin;
     const lak = { k: [1, 1, 1], r: .16, m: 0 }, mat = { k: k('#14161a'), r: .55, m: 0 }, guma = { k: k('#0d0e10'), r: .75, m: 0 }, ram = { k: k('#ecebe6'), r: .34, m: 0 }, wne = { k: k('#050506'), r: .95, m: 0 }, stal = { k: k('#c9cdd2'), r: .3, m: 1 }, pasek = { k: [1, 1, 1], r: .8, m: 0 };
     const NU = 56, NV = 30, b = B.i.length;
     B.pow(NU, NV, (u, v) => { const a = (u - .5) * 6.2832; return skorupa(a, Math.max(.0001, v * dolF(a)), 0); }, (u, v, p) => lak, { odwroc: true, uv: (u, v) => [u, 1 - v * .70] });
@@ -230,20 +234,20 @@ const Zuzlowiec = (() => {
     const s = B.siatka(m); s.name = 'kask'; s.userData.troj = B.i.length / 3; return s;
   }
 
-  let baza = null;
-  function wczytaj(glb, faldyURL) {
+  const bazy = {};                                       // pełna i lekka siatka zawodnika
+  function wczytaj(glb, faldyURL, odmiana) {
     return Promise.all([
       new Promise((ok, zle) => typeof glb === 'string' ? new THREE.GLTFLoader().load(glb, ok, undefined, zle) : new THREE.GLTFLoader().parse(glb, '', ok, zle)),
       new Promise((ok, zle) => new THREE.TextureLoader().load(faldyURL, ok, undefined, zle))
     ]).then(([g, f]) => {
       f.flipY = false; f.anisotropy = 4; let s = null; g.scene.traverse(q => { if (q.isSkinnedMesh) s = q; });
       const a = s.geometry; a.setAttribute('uvF', a.attributes.uv2); a.deleteAttribute('uv2');
-      baza = { scena: g.scene, faldy: f, troj: a.index.count / 3 }; return baza;
+      return bazy[odmiana || 'pelna'] = { scena: g.scene, faldy: f, troj: a.index.count / 3 };
     });
   }
   // zawodnik na motocyklu `rodzic`; wynik pasuje do Zawodnik3D.pozuj
   function stworz(rodzic, o) {
-    const R = o.R || 2048, klon = THREE.SkeletonUtils.clone(baza.scena); klon.scale.setScalar(0.01);
+    const baza = bazy[o.odmiana || 'pelna'], R = o.R || 2048, klon = THREE.SkeletonUtils.clone(baza.scena); klon.scale.setScalar(0.01);
     let siatka = null; klon.traverse(q => { if (q.isSkinnedMesh) siatka = q; });
     siatka.frustumCulled = false; siatka.name = 'zawodnik';
     siatka.material = materialModelu({ map: malujKombinezon(o, R), skin: true, faldy: baza.faldy, odbicia: .8 });
@@ -259,5 +263,5 @@ const Zuzlowiec = (() => {
     z.spoczynek = siatka.skeleton.bones.map(b => b.quaternion.clone());
     z.troj = baza.troj + kask.userData.troj; return z;
   }
-  return { wczytaj, stworz, get gotowy() { return !!baza; } };
+  return { wczytaj, stworz, gotowy: odmiana => !!bazy[odmiana || 'pelna'] };
 })();

@@ -25,7 +25,8 @@ const Jakosc = (() => {
       grudy: 0.45,             // ułamek cząstek ziemi spod koła
       kurz: 0,                 // chmury kurzu za motocyklami
       poswiata: true, snopy: false, gwiazdy: 140,
-      model3d: false,          // zawodnik z brył zamiast skórowanego modelu
+      // motocykl i zawodnik: odmiana siatki, gęstość łuków, malowanie gracza i rywali w pikselach
+      model3d: true, model: { odmiana: 'lekki', gestosc: 0.4, R: 1024, RR: 512 },
       torCo: 0.55, torW: 1024, torH: 128, aniz: 2,
       rozmycieKol: false, rozmycieHud: false,
       prosteMaterialy: true,   // oświetlenie liczone na wierzchołkach (Lambert) zamiast PBR na pikselach
@@ -37,7 +38,7 @@ const Jakosc = (() => {
       kibice: 6500,
       grudy: 0.75, kurz: 140,
       poswiata: true, snopy: true, gwiazdy: 140,
-      model3d: true,
+      model3d: true, model: { odmiana: 'pelna', gestosc: 0.8, R: 2048, RR: 1024 },
       torCo: 0.36, torW: 2048, torH: 128, aniz: 4,
       rozmycieKol: true, rozmycieHud: false,
       prosteMaterialy: false, cienZawodnika: false
@@ -48,7 +49,7 @@ const Jakosc = (() => {
       kibice: 8800,
       grudy: 1, kurz: 260,
       poswiata: true, snopy: true, gwiazdy: 140,
-      model3d: true,
+      model3d: true, model: { odmiana: 'pelna', gestosc: 1, R: 2048, RR: 1024 },
       torCo: 0.28, torW: 2048, torH: 256, aniz: 8,
       rozmycieKol: true, rozmycieHud: true,
       prosteMaterialy: false, cienZawodnika: true

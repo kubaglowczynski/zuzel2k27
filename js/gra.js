@@ -449,7 +449,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') {
     G.zawodnikModel = G.zawodnikModel === false;
     if (G.zawodnikModel) wczytajModel();
-    pokazKomunikat(G.zawodnikModel ? 'ZAWODNIK Z MODELU' : 'ZAWODNIK Z BRYŁ',
+    pokazKomunikat(G.zawodnikModel ? 'NOWY MODEL' : 'MODEL Z BRYŁ',
       'zmiana widoczna od następnego biegu', 1800);
   }
   if (e.code === 'KeyF') licznikFps.przelacz();
@@ -733,11 +733,11 @@ function materialDlaJakosci(m) {
   let l = _lambert.get(m);
   if (!l) {
     l = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, side: m.side, transparent: m.transparent,
-      opacity: m.opacity, skinning: m.skinning, depthWrite: m.depthWrite });
+      opacity: m.opacity, skinning: m.skinning, depthWrite: m.depthWrite, vertexColors: m.vertexColors });
     // metal bez odbić wychodzi płaski — dostaje tę samą mapę stadionu co PBR
     if (m.metalness > 0.5 && !m.skinning) { l.envMap = Swiatlo.texOtoczenia; l.combine = THREE.MixOperation; l.reflectivity = 0.45; }
     l.userData.std = m;
-    if (m.userData.shaderLambert) l.onBeforeCompile = m.userData.shaderLambert;
+    if (m.userData.shaderLambert) { l.onBeforeCompile = m.userData.shaderLambert; l.customProgramCacheKey = () => 'lambert ' + m.customProgramCacheKey(); }
     _lambert.set(m, l);
   }
   return l;
@@ -1430,6 +1430,8 @@ const MAT_PLAMY = (() => {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 })();
 
+// Motocykl i zawodnik z prostych brył. Zapas na wypadek, gdyby model się nie wczytał
+// (albo gracz wybrał go klawiszem N); na co dzień jeździ ten z Garaz.
 function budujMotocykl(z) {
   z.numer = z.numer || 1;
   // barwy klubów są zapisane jak w CSS; shader liczy na wartościach liniowych
@@ -2125,6 +2127,7 @@ const POV = {
 };
 const _pz = new THREE.Vector3(), _pg = new THREE.Vector3(), _pk = new THREE.Vector3(), _pion = new THREE.Vector3(0, 1, 0);
 function kameraZKasku(b, odw) {
+  POV.przod.zaczep.set(0, b.zModelu ? 1.10 : 1.08, b.zModelu ? 0.44 : 0.52);       // środek kierownicy
   const U = odw > 0 ? POV.przod : POV.wstecz, mot = b.model.userData.mot;
   mot.updateWorldMatrix(true, false);
   _pz.copy(U.zaczep).applyMatrix4(mot.matrixWorld);
@@ -2197,6 +2200,85 @@ function ustawKamere(b, dt) {
 
 /* ======================= PRZYGOTOWANIE BIEGU ======================= */
 const el = (id) => document.getElementById(id);
+/* ---------- GARAŻ: motocykle i zawodnicy z modelu ----------
+   Malowanie kombinezonu i maszyny trwa chwilę, a powtórka biegu ma tych samych
+   zawodników — gotowe maszyny czekają więc w zapasie. Nadmiar jest zwalniany,
+   żeby po kilku biegach meczu nie zapchać pamięci karty graficznej. */
+const Garaz = (() => {
+  const zapas = new Map(), NAJWIECEJ = 8;
+  // siatka dla bieżącej jakości; tuż po zmianie poziomu ta, która już jest wczytana
+  const odmiana = () => typeof Zuzlowiec === 'undefined' ? null : [Jakosc.p.model.odmiana, 'pelna', 'lekki'].find(q => Zuzlowiec.gotowy(q));
+  function buduj(o, U) {
+    const barwy = Malowanie.barwy(Object.assign({}, o, U));
+    const root = new THREE.Group(), przechyl = new THREE.Group(); root.add(przechyl);
+    const m = Motocykl.zbuduj(barwy); przechyl.add(m.grupa);
+    const zaw3d = Zuzlowiec.stworz(m.grupa, barwy);
+    m.grupa.userData.zaw3d = zaw3d;
+    const rozmycie = [];
+    if (Jakosc.p.rozmycieKol) for (const kolo of [m.tyl, m.przodK]) {
+      const t = new THREE.Mesh(GEO_ROZMYCIA, new THREE.MeshBasicMaterial({ map: texRozmycia, transparent: true,
+        opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      t.scale.setScalar(0.302); t.rotation.y = Math.PI / 2; t.visible = false; t.userData.bezCienia = true;
+      kolo.add(t); rozmycie.push(t);
+    }
+    const plama = new THREE.Mesh(GEO_PLAMY, MAT_PLAMY);
+    plama.rotation.x = -Math.PI / 2; plama.position.y = 0.03; plama.renderOrder = 1; plama.userData.bezCienia = true; root.add(plama);
+    root.traverse(q => { if (q.isMesh) { q.castShadow = !q.userData.bezCienia; q.receiveShadow = false; } });
+    root.userData = { przechyl, mot: m.grupa, przod: m.przod, tyl: m.tyl, przodK: m.przodK, rozmycie, plama, wylot: m.wylot,
+      promienKola: Motocykl.KOTWY.os, przodKy: m.przodK.position.y, przodKz: m.przodK.position.z };
+    return root;
+  }
+  function zwolnij(root) {
+    root.traverse(q => {
+      if (!q.isMesh || q.material === MAT_PLAMY) return;
+      const std = q.material.userData.std || q.material;
+      // siatka ciała jest wspólna dla wszystkich zawodników
+      if (q.geometry !== GEO_ROZMYCIA && !q.isSkinnedMesh) q.geometry.dispose();
+      if (std.map && std.map !== texRozmycia) std.map.dispose();
+      const l = _lambert.get(std); if (l) l.dispose(); std.dispose();
+    });
+    const z = root.userData.mot.userData.zaw3d; if (z && z.siatka.skeleton.boneTexture) z.siatka.skeleton.boneTexture.dispose();
+  }
+  return {
+    gotowy: () => !!odmiana(),
+    // o: { kask, akcent, lamowka, numer, nazwisko }; zajete: modele, których nie wolno teraz oddać drugi raz
+    wez(o, gracz, zajete) {
+      const P = Jakosc.p.model, U = { odmiana: odmiana(), gestosc: P.gestosc, R: gracz ? P.R : P.RR };
+      const klucz = JSON.stringify([o, U, Jakosc.p.rozmycieKol]);
+      let root = zapas.get(klucz);
+      if (root && zajete.has(root)) return buduj(o, U);
+      if (root) zapas.delete(klucz); else root = buduj(o, U);
+      zapas.set(klucz, root);                                         // na koniec kolejki: używany ostatnio
+      root.userData.przechyl.rotation.z = 0;
+      return root;
+    },
+    sprzataj(zajete) {
+      for (const [k, root] of zapas) { if (zapas.size <= NAJWIECEJ) break; if (!zajete.has(root)) { zapas.delete(k); zwolnij(root); } }
+    }
+  };
+})();
+
+/* Wstawia maszyny pod wszystkich zawodników biegu. Wszyscy dostają ten sam rodzaj
+   modelu, bo punkty zaczepienia (manetki, podnóżki, koła) są wspólne w js/animacja.js. */
+function ubierzStawke() {
+  const nowy = G.zawodnikModel !== false && Garaz.gotowy(), zajete = new Set();
+  Animacja.ustawKotwy(nowy ? Motocykl.KOTWY : null);
+  G.bikes.forEach(b => { if (b.model) swiat.remove(b.model); });
+  for (const b of G.bikes) {
+    const o = b.obs, nazwa = b.name; let m;
+    if (nowy) {
+      // czarny kombinezon z panelami w barwie klubu; ciemny klub oddaje panele barwie dodatkowej
+      const ciemny = Malowanie.jasnosc(o.kevlar) < .10 && Malowanie.jasnosc(o.pas) > .10;
+      m = Garaz.wez({ kask: o.kask, akcent: ciemny ? o.pas : o.kevlar, lamowka: ciemny ? o.kevlar : o.pas,
+        numer: o.numer, nazwisko: nazwaNaPlecy(nazwa), ziarno: o.numer }, b.gracz, zajete);
+      m.userData.mot.userData.zaw3d.siatka.castShadow = m.userData.mot.userData.zaw3d.kask.castShadow = Jakosc.p.cienZawodnika;
+    } else m = budujMotocykl({ kask: o.kask, kevlar: o.kevlar, pas: o.pas, numer: o.numer, nazwa });
+    zajete.add(m); dopasujMaterialy(m);
+    b.model = m; b.zModelu = nowy; swiat.add(m);
+  }
+  Garaz.sprzataj(zajete);
+}
+
 // Cztery pola rozstawione na całej użytecznej szerokości toru — przy sztywnym
 // odstępie 3,4 m na wąskim torze pole D lądowało pod bandą.
 function gate(i) {
@@ -2206,7 +2288,7 @@ function gate(i) {
 
 // Pod taśmą przednia opona stoi tuż przed nią. PRZOD_OPONY to odległość od środka
 // motocykla do czoła opony: gdy minie taśmę przed jej podniesieniem, bieg jest przerwany.
-const COFNIECIE = 1.25, PRZOD_OPONY = 1.13;
+const COFNIECIE = 1.30, PRZOD_OPONY = 1.18;
 
 function budujBieg() {
   zbudujSwiat();
@@ -2257,31 +2339,9 @@ function budujBieg() {
     b.aiT = 0; b.aiInp = { throttle: 0, steer: 0, clutch: true };
     b.katKola = 0; b.katPrzod = 0; b.punkty = 0; b.finished = false;
     b.stoi = gracz; b.trzyma = false; b.stoiT = 0; b.ruszylT = undefined; b.zryw = 0.85 + 0.1 * (i % 4);
-    const m = budujMotocykl({ kask: o.kask, kevlar: o.kevlar, pas: o.pas, numer: o.numer,
-      nazwa: o.zaw2 ? o.zaw2.n : z.imie });
-    // Zawodnik z modelu zastępuje ten z brył: chowamy bryły i wstawiamy klon.
-    if (G.model3d && G.zawodnikModel !== false) {
-      const cz = m.userData.cz;
-      // Klon musi wisieć na TEJ SAMEJ grupie co bryły zawodnika, czyli na
-      // wewnętrznym „mot" — to ona dostaje przechył i podskok przy upadku.
-      const zw = Zawodnik3D.stworz(m.userData.mot, {
-        barwa1: o.kevlar, barwa2: o.pas, kask: o.kask,
-        nazwisko: nazwaNaPlecy(o.zaw2 ? o.zaw2.n : z.imie), numer: o.numer
-      });
-      if (zw) {
-        m.userData.mot.userData.zaw3d = zw;
-        Object.keys(cz).forEach(k => {
-          const c = cz[k];
-          if (c && c.visible !== undefined) c.visible = false;
-          else if (c) Object.keys(c).forEach(s2 => { if (c[s2] && c[s2].visible !== undefined) c[s2].visible = false; });
-        });
-      }
-    }
-    if (zawodnikZModelu(m)) zawodnikZModelu(m).siatka.castShadow = Jakosc.p.cienZawodnika;
-    dopasujMaterialy(m);
-    b.model = m; swiat.add(m);
     G.bikes.push(b);
   });
+  ubierzStawke();
   G.gracz = G.bikes.find(b => b.gracz) || G.bikes[0];
   kamStan.gotowa = false; G.steerSm = 0; G.sterI = 0; G.deltaSm = 0;
   grpTasma.position.y = 0; grpTasma.userData.ustaw(-1);
@@ -2748,7 +2808,7 @@ function aktualizujModele(dt) {
     Animacja.maszyna(b, u);
 
     // koła
-    const obr = b.speed / P.rW * (1 + b.spin) * dt;
+    const obr = b.speed / (u.promienKola || P.rW) * (1 + b.spin) * dt;
     b.katKola -= obr;
     // zryw spod taśmy: tylne koło buksuje, więc kręci się szybciej, niż motocykl jedzie
     const odStartu = b.ruszylT === undefined ? 9 : G.t - b.ruszylT;
@@ -3741,17 +3801,23 @@ function rysujKarte() {
 }
 
 /* ======================= ZAWODNIK Z MODELU ======================= */
-// Model wczytuje się w tle. Dopóki nie jest gotowy — albo gdyby się nie wczytał —
-// gra używa zawodnika składanego z brył, więc nic nie przestaje działać.
-// Na niskim poziomie grafiki modelu w ogóle nie pobieramy (ok. 4,5 MB i kilkaset
-// milisekund malowania kevlaru) — wczytuje się dopiero, gdy będzie potrzebny.
+// Model wczytuje się w tle (ok. 0,9 MB, na niskim poziomie lżejsza siatka). Dopóki
+// nie jest gotowy — albo gdyby się nie wczytał — gra używa motocykla i zawodnika
+// z brył, więc nic nie przestaje działać.
 G.model3d = false;
+const wczytywane = {};
 function wczytajModel() {
-  if (G.model3dLaduje || typeof Zawodnik3D === 'undefined') return;
-  G.model3dLaduje = true;
-  Zawodnik3D.wczytaj('modele/zawodnik.gltf', 'modele/tekstury/faktura.png', 'modele/tekstury/normalna.png')
-    .then(() => { G.model3d = true; console.log('zawodnik 3D gotowy'); })
-    .catch(e => console.warn('zawodnik 3D niedostępny, zostaje model z brył:', e && e.message));
+  const odmiana = Jakosc.p.model.odmiana;
+  if (wczytywane[odmiana] || typeof Zuzlowiec === 'undefined' || !THREE.GLTFLoader || !THREE.SkeletonUtils) return;
+  wczytywane[odmiana] = true;
+  Zuzlowiec.wczytaj(odmiana === 'lekki' ? 'modele/zuzlowiec-lekki.glb' : 'modele/zuzlowiec.glb', 'modele/tekstury/faldy.jpg', odmiana)
+    .then(() => {
+      G.model3d = true;
+      // ktoś był szybszy niż wczytywanie: dopóki nikt nie jedzie, podmieniamy od razu
+      const stoja = G.faza === 'prezentacja' || (G.faza === 'trening' && G.gracz && G.gracz.speed < 0.5);
+      if (stoja && G.zawodnikModel !== false && G.bikes.length && !G.bikes[0].zModelu) ubierzStawke();
+    })
+    .catch(e => { wczytywane[odmiana] = false; console.warn('model zawodnika niedostępny, zostaje model z brył:', e && e.message); });
 }
 G.zawodnikModel = Jakosc.p.model3d;
 if (G.zawodnikModel) wczytajModel();
@@ -3761,7 +3827,7 @@ const zawodnikZModelu = m => m.userData.mot && m.userData.mot.userData.zaw3d;
 function zastosujJakosc() {
   dopasujMaterialy(scena);
   swiat.traverse(o => { if (o.userData.tylkoLepsza) o.visible = !Jakosc.p.prosteMaterialy; });
-  G.bikes.forEach(b => { const z = zawodnikZModelu(b.model); if (z) z.siatka.castShadow = Jakosc.p.cienZawodnika; });
+  G.bikes.forEach(b => { const z = zawodnikZModelu(b.model); if (z) z.siatka.castShadow = z.kask.castShadow = Jakosc.p.cienZawodnika; });
   ustawCienie();
   Jupitery.jakosc();
   Jakosc.stylStrony();

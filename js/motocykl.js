@@ -43,6 +43,19 @@ function materialModelu(o) {
     s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'model' + (faldy ? 'F' : '');
+  // odpowiednik dla słabego sprzętu (materialDlaJakosci w js/gra.js): światło liczone
+  // w wierzchołkach, odbicia tylko tam, gdzie część jest metalowa
+  m.userData.shaderLambert = s => {
+    if (faldy) s.uniforms.faldy = { value: faldy };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 _rm; varying float vMet;' + (faldy ? 'attribute vec2 uvF; varying vec2 vUvF;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMet = _rm.y;' + (faldy ? 'vUvF = uvF;' : ''));
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vMet;' + (faldy ? 'varying vec2 vUvF; uniform sampler2D faldy;' : ''))
+      .replace('#include <specularmap_fragment>', 'float specularStrength = vMet; diffuseColor.rgb *= 1.0 - 0.45 * vMet;');
+    if (faldy) s.fragmentShader = s.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= min(1.0, texture2D(faldy, vUvF).z * 1.25);');
+  };
   return m;
 }
 
@@ -51,7 +64,8 @@ const kolorLin = h => { const c = new THREE.Color(h).convertSRGBToLinear(); retu
 const _bv = new THREE.Vector3(), _bn = new THREE.Vector3(), _bnm = new THREE.Matrix3();
 
 class Bryla {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.r = []; this.i = []; this.cz = []; }
+  // g: gęstość siatki, 1 = pełna; mniejsza zagęszcza łuki rzadziej (słabszy sprzęt)
+  constructor(g) { this.g = g || 1; this.p = []; this.n = []; this.u = []; this.c = []; this.r = []; this.i = []; this.cz = []; }
   czesc(n) { this.cz.push([this.i.length, n]); }          // nazwa części: przydaje się w podglądzie modelu
   get ile() { return this.p.length / 3; }
   // mat: { k: [r,g,b], r: chropowatość, m: metal }
@@ -61,6 +75,7 @@ class Bryla {
     this.c.push(mat.k[0] * k, mat.k[1] * k, mat.k[2] * k); this.r.push(mat.r, mat.m);
     return this.ile - 1;
   }
+  ile2(n, min) { return this.g === 1 ? n : Math.max(Math.min(n, min), Math.round(n * this.g)); }
   geometria(g, M, mat) {
     const P = g.attributes.position, N = g.attributes.normal, b = this.ile;
     if (M) _bnm.getNormalMatrix(M); else _bnm.identity();
@@ -75,6 +90,7 @@ class Bryla {
   // powierzchnia z siatki punktów: f(u,v) -> [x,y,z]; uv(u,v,p) -> [s,t]; mat może być funkcją (u,v)
   pow(nu, nv, f, mat, o) {
     o = o || {};
+    nu = this.ile2(nu, 3); nv = this.ile2(nv, 1);
     const b = this.ile, T = [], h = 1e-3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, p = f(u, v);
@@ -93,7 +109,7 @@ class Bryla {
   }
   rurka(pkt, r, mat, o) {
     o = o || {};
-    const seg = o.seg || 7;
+    const seg = this.ile2(o.seg || 7, 4), dl = this.ile2(o.dl || pkt.length * 5, 4);
     if (pkt.length === 2 && !o.krzywa) {
       const a = new THREE.Vector3(...pkt[0]), b = new THREE.Vector3(...pkt[1]), d = b.clone().sub(a), L = d.length();
       const g = new THREE.CylinderGeometry(o.r2 || r, r, L, seg, 1, !o.denka);
@@ -101,8 +117,8 @@ class Bryla {
       this.geometria(g, M, mat); return;
     }
     const k = new THREE.CatmullRomCurve3(pkt.map(q => new THREE.Vector3(...q)), !!o.petla, 'catmullrom', o.napiecie === undefined ? 0.35 : o.napiecie);
-    const g = new THREE.TubeGeometry(k, o.dl || pkt.length * 5, r, seg, !!o.petla), b = this.geometria(g, null, mat);
-    if (o.barwa) { const n = o.dl || pkt.length * 5; for (let i = 0; i <= n; i++) { const m = o.barwa(i / n); for (let j = 0; j <= seg; j++) { const q = b + i * (seg + 1) + j; for (let c = 0; c < 3; c++) this.c[q * 3 + c] = m.k[c]; this.r[q * 2] = m.r; this.r[q * 2 + 1] = m.m; } } }
+    const g = new THREE.TubeGeometry(k, dl, r, seg, !!o.petla), b = this.geometria(g, null, mat);
+    if (o.barwa) { const n = dl; for (let i = 0; i <= n; i++) { const m = o.barwa(i / n); for (let j = 0; j <= seg; j++) { const q = b + i * (seg + 1) + j; for (let c = 0; c < 3; c++) this.c[q * 3 + c] = m.k[c]; this.r[q * 2] = m.r; this.r[q * 2 + 1] = m.m; } } }
     if (o.denka) for (const t of [0, 1]) { const s = k.getPoint(t), d = k.getTangent(t).multiplyScalar(t ? 1 : -1); this.krazek([s.x, s.y, s.z], [d.x, d.y, d.z], r, mat, seg); }
   }
   krazek(s, n, r, mat, seg) {
@@ -111,7 +127,8 @@ class Bryla {
   }
   // bryła obrotowa: profil [[r, a]...] wokół osi `os` w punkcie s, ostre krawędzie
   toczone(s, os, profil, mat, seg, o) {
-    o = o || {}; seg = seg || 20;
+    if (this.g < 0.6 && Math.max(...profil.map(q => q[0])) < 0.012) return;      // śruby i nity giną na niskiej grafice
+    o = o || {}; seg = this.ile2(seg || 20, 5);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...os).normalize());
     const M = new THREE.Matrix4().compose(new THREE.Vector3(...s), q, new THREE.Vector3(1, 1, 1));
     if (o.sx) M.multiply(new THREE.Matrix4().makeScale(o.sx, 1, o.sz || 1));
@@ -131,6 +148,7 @@ class Bryla {
   // wypukły obrys 2D wyciągnięty na grubość d (oś trzecia), ze ściętą krawędzią
   wycisk(obrys, d, f, M, mat, o) {
     o = o || {};
+    if (this.g < 0.6) { f = 0; if (obrys.length === 16) obrys = obrys.filter((q, i) => i % 4 === 0 || i % 4 === 3); }   // naroża ścięte zamiast zaokrąglonych
     const odb = M.determinant() < 0, tr3 = (a, b, c) => odb ? this.i.push(a, c, b) : this.i.push(a, b, c);
     const n = obrys.length; let cx = 0, cy = 0; obrys.forEach(q => { cx += q[0] / n; cy += q[1] / n; });
     const skala = q => { const l = Math.hypot(q[0] - cx, q[1] - cy) || 1, k = (l - f) / l; return [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]; };
@@ -258,7 +276,7 @@ const Motocykl = (() => {
     B.pow(N, K, (u, v) => { const t = u * Math.PI * 2, a = (v - 0.5) * Math.PI * 1.32, x = szer * Math.sin(a) * 1.02, r = r0 + 0.010 + (R - 0.018 - r0) * Math.pow(Math.max(0, Math.cos(a * 0.74)), 0.62); return [x, r * Math.cos(t), r * Math.sin(t)]; },
       (u, v) => Math.abs(v - 0.5) < 0.28 ? mt.gumaP : mt.guma, { odwroc: false, ao: (u, v) => Math.abs(v - 0.5) < 0.28 ? 0.62 : 1 });
     // klocki bieżnika: środek na przemian parami i pojedynczo, barki skośnie
-    const n = tyl ? 40 : 46, kl = (t, x, w, d, h, skos) => {
+    const n = B.ile2(tyl ? 40 : 46, 20) & ~1, kl = (t, x, w, d, h, skos) => {
       const c = Math.cos(t), s = Math.sin(t), nach = x / szer * 0.55, r = R - 0.015 - Math.abs(x) * Math.abs(nach) * 0.62;
       const cn = Math.cos(nach), sn = Math.sin(nach), rad = [sn, cn * c, cn * s], bok = [cn, -sn * c, -sn * s], obw = [0, -s, c];
       const so = Math.sin(skos), co = Math.cos(skos), e1 = bok.map((v, i) => v * co + obw[i] * so), e2 = obw.map((v, i) => v * co - bok[i] * so);
@@ -272,7 +290,7 @@ const Motocykl = (() => {
       for (let i = 0; i < tr.length; i += 3) sg ? B.i.push(b + tr[i], b + tr[i + 1], b + tr[i + 2]) : B.i.push(b + tr[i], b + tr[i + 2], b + tr[i + 1]);
     };
     for (let i = 0; i < n; i++) {
-      const t = i / n * Math.PI * 2, d = 0.028, q = Math.PI / n;
+      const t = i / n * Math.PI * 2, d = 0.028 * Math.min(1.5, (tyl ? 40 : 46) / n), q = Math.PI / n;
       if (i % 2) { kl(t, 0.0115, 0.017, d, 0.013, 0.12); kl(t, -0.0115, 0.017, d, 0.013, -0.12); } else kl(t, 0, 0.026, d * 0.85, 0.013, 0);
       for (const s of [-1, 1]) kl(t + q * (i % 2 ? 0 : 0.35), s * szer * 0.80, 0.015, d * 0.80, 0.011, s * 0.3);
     }
@@ -309,7 +327,7 @@ const Motocykl = (() => {
       obrecz: { k: k('#9ea3a8'), r: .32, m: .95 }, szprycha: { k: k('#cfd3d6'), r: .28, m: 1 }, lak: { k: k(o.akcent), r: .22, m: .1 }, lamowka: { k: k('#f2f2f0'), r: .30, m: 0 },
       tworz: { k: [1, 1, 1], r: .30, m: 0 }, matowy: { k: [1, 1, 1], r: .55, m: 0 }, tlumik: { k: k('#15171b'), r: .34, m: 0 }, zloto: { k: k('#b58a3c'), r: .32, m: .95 }, plastik: { k: k('#22252a'), r: .42, m: 0 }, czerw: { k: k('#b3231d'), r: .4, m: .1 }, ciemny: { k: k('#101319'), r: .55, m: 0 }
     };
-    const mot = new Bryla(), prz = new Bryla(), kt = new Bryla(), kp = new Bryla();
+    const g = o.gestosc, mot = new Bryla(g), prz = new Bryla(g), kt = new Bryla(g), kp = new Bryla(g);
     const F = (p) => [p[0] - OSKR[0], p[1] - OSKR[1], p[2] - OSKR[2]];
 
     kt.czesc('tylne koło');
