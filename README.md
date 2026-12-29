@@ -13,6 +13,7 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/stadion.js       wspólne klocki (bandy, maszty, telebim, kibice, murawa) i stadion klubowy
     js/stadion-glowny.js  główny stadion gry
     js/animacja.js      ruch zawodnika i motocykla: pozy, bezwładność, praca kół
+    js/obsluga.js       ludzie na stadionie: kierownik startu, wirażowi, panie z tablicami
     js/ai.js            rywale: technika jazdy i taktyka
     js/motocykl.js      motocykl budowany w kodzie i jego malowanie
     js/zuzlowiec.js     zawodnik: kombinezon, kask, buty
@@ -90,6 +91,15 @@ i pole na uwagę. Tak jak gra wymaga serwera: Live Server w VS Code albo
 
 Siatka ciała to przerobiony model „Racer Bike/Car” (Subhash5922j, Sketchfab,
 CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowania.
+
+## Prezentacja i obsługa zawodów
+
+Każdy nowy bieg zaczyna prezentacja (ok. 10 s): panie z numerami zawodników,
+kierownik startu zapraszający pod taśmę i zejście pań na krzesła na murawie.
+**Enter** albo przycisk na ekranie pomija ją, a powtórka biegu ma tylko krótką
+wersję. Przy zielonym świetle kierownik przechodzi za zawodników, po starcie
+schodzi do maszyny startowej. Wirażowi podnoszą czerwone chorągiewki, gdy bieg
+zostaje przerwany. Kolejność i czasy zebrane są w `js/obsluga.js`.
 
 ## Gdy podgląd nie wczytuje modelu
 

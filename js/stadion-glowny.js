@@ -176,10 +176,6 @@ function liniePilkarskie(w) {
     lin(k * X, -19, k * (X - 16.5), -19); lin(k * X, 19, k * (X - 16.5), 19); lin(k * (X - 16.5), -19, k * (X - 16.5), 19);
     lin(k * X, -9.2, k * (X - 5.5), -9.2); lin(k * X, 9.2, k * (X - 5.5), 9.2); lin(k * (X - 5.5), -9.2, k * (X - 5.5), 9.2);
     luk(k * (X - 11), 0, 9.15, k > 0 ? Math.PI - 0.92 : -0.92, k > 0 ? Math.PI + 0.92 : 0.92);
-    // bramka: biała rama, zielony stelaż siatki
-    const bx = k * (X + 0.1), bi = linKolor('#f1f1ec'), zi = linKolor('#2f7a4a');
-    for (const z of [-3.66, 3.66]) { w.pudlo(bx, 1.22, z, 0.12, 2.44, 0.12, 0, bi); w.pudlo(bx + k * 1.7, 0.75, z, 0.06, 1.5, 0.06, 0, zi); w.pudlo(bx + k * 0.85, 0.05, z, 1.7, 0.06, 0.06, 0, zi); }
-    w.pudlo(bx, 2.44, 0, 0.12, 0.12, 7.44, 0, bi); w.pudlo(bx + k * 1.7, 1.5, 0, 0.06, 0.06, 7.3, 0, zi);
   }
 }
 

@@ -452,6 +452,7 @@ addEventListener('keydown', e => {
     pokazKomunikat(G.zawodnikModel ? 'NOWY MODEL' : 'MODEL Z BRYŁ',
       'zmiana widoczna od następnego biegu', 1800);
   }
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') Obsluga.pomin();
   if (e.code === 'KeyF') licznikFps.przelacz();
   if (e.code === 'Tab') { e.preventDefault(); G.kamOdwrocona = !G.kamOdwrocona; }
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
@@ -1136,7 +1137,7 @@ function budujTasme(root) {
     const stopa = rura(0.17, 0.20, 0.10, slupM, 10); stopa.position.set(p.x, 0.05, p.z); stale.add(stopa);
   }
   root.add(stale);
-  // Dwie taśmy spięte sznurkami, górna w biało-czerwone pasy. Wszystko w jednej
+  // Dwie taśmy spięte sznurkami, obie całe białe. Wszystko w jednej
   // siatce; przy starcie przeliczamy tylko wysokości jej wierzchołków.
   const N = 48, pos = [], uv = [], idx = [], wez = [];      // wez: [położenie 0..1, 0 górna / 1 dolna, przesunięcie w pionie]
   const wierzch = (f, d, dy, ds, u, v) => { const p = fromTrack(s0 + ds, -TRK.HW + f * 2 * TRK.HW); pos.push(p.x, 0, p.z); uv.push(u, v); wez.push([f, d, dy]); return wez.length - 1; };
@@ -1159,11 +1160,7 @@ function budujTasme(root) {
   for (let i = 0; i < wez.length; i++) norm.push(-pr.hx, 0, -pr.hz);
   gT.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
   gT.setIndex(idx);
-  const cT = plotno(64, 16), xT = cT.getContext('2d');
-  xT.fillStyle = '#f3f1e8'; xT.fillRect(0, 0, 64, 16);
-  xT.fillStyle = '#9c150f'; xT.fillRect(0, 0, 32, 16);
-  const tT = new THREE.CanvasTexture(cT); tT.wrapS = THREE.RepeatWrapping;
-  const tasma = new THREE.Mesh(gT, M({ map: tT, roughness: .9, side: THREE.DoubleSide }));
+  const tasma = new THREE.Mesh(gT, M({ color: 0xf6f5f0, roughness: .9, side: THREE.DoubleSide }));
   tasma.frustumCulled = false; grp.add(tasma);
   // wózki na słupkach, które wyrywają taśmę w górę
   const wozM = M({ color: 0x4a5057, roughness: .6, metalness: .3 });
@@ -2098,6 +2095,7 @@ function zbudujSwiat() {
   meshTor = budujTor(); meshTor.renderOrder = 2; swiat.add(meshTor);
   budujStadion(swiat);
   grpTasma = budujTasme(swiat);
+  Obsluga.buduj(swiat);
   dopasujMaterialy(swiat);
   if (swiat.children.indexOf(Roost.mesh) < 0) swiat.add(Roost.mesh);
   if (swiat.children.indexOf(Kurz.mesh) < 0) swiat.add(Kurz.mesh);
@@ -2174,6 +2172,10 @@ function ustawKamere(b, dt) {
     for (const c of KAM_TV) { const d = (c.x - b.x) ** 2 + (c.z - b.z) ** 2; if (d < bd) { bd = d; best = c; } }
     kam.position.lerp(best, Math.min(1, dt * 2.6));
     kamStan.cel.set(b.x, 0.9, b.z);
+  }
+  if (kamStan.ciecie) {           // po prezentacji cięcie, nie przelot
+    kamStan.ciecie = false;
+    if (G.kamera === 0) kam.position.copy(kamStan.poz); else if (G.kamera === 2) kam.position.copy(KAM_TV.reduce((a, c) => (c.x - b.x) ** 2 + (c.z - b.z) ** 2 < (a.x - b.x) ** 2 + (a.z - b.z) ** 2 ? c : a));
   }
   if (G.kamera !== 1) { kam.up.set(0, 1, 0); kam.near = 0.28; }
   // Drgania kamery: płynny szum, rosnący z prędkością i ślizgiem. Dodawany do
@@ -2290,7 +2292,8 @@ function gate(i) {
 // motocykla do czoła opony: gdy minie taśmę przed jej podniesieniem, bieg jest przerwany.
 const COFNIECIE = 1.30, PRZOD_OPONY = 1.18;
 
-function budujBieg() {
+// krotko: powtórka biegu, bez całej prezentacji
+function budujBieg(krotko) {
   zbudujSwiat();
   // usuń poprzednie modele
   G.bikes.forEach(b => { if (b.model) swiat.remove(b.model); });
@@ -2357,6 +2360,7 @@ function budujBieg() {
     G.startT = 0; faza('trening');
     pokazKomunikat('TRENING', 'ruszasz, kiedy chcesz — T telemetria, R powrót na linię', 2600);
   } else faza('prezentacja');
+  Obsluga.nowyBieg(!krotko && G.tryb !== 'trening');
   // Po zakończeniu biegu kamera przechodzi na ujęcie telewizyjne pod ekran wyników.
   // Przy powtórce trzeba wrócić do widoku wybranego przez gracza, inaczej zostaje TV.
   G.kamera = G.kamGracza;
@@ -2386,7 +2390,7 @@ function restartBiegu() {
   if (G.faza === 'menu') return;
   G.pauza = false; el('pauza').hidden = true;
   el('wyniki').hidden = true;
-  budujBieg();
+  budujBieg(true);
   Audio_.start();
 }
 function doMenu() {
@@ -2954,6 +2958,7 @@ function kolejnosc() {
 }
 let hudT = 0;
 function aktualizujHUD(dt) {
+  el('pominBtn').hidden = !Obsluga.pelna; el('hud').classList.toggle('prezentacja', Obsluga.pelna);
   const b = G.gracz; if (!b) return;
   window._wskAng(b.rpm / 12000);
   // Zapisy do strony tylko przy zmianie wartości: każdy zapis to przeliczenie
@@ -3058,7 +3063,7 @@ function aktualizujFaze(dt) {
   G.tFazy += dt;
   switch (G.faza) {
     case 'prezentacja':
-      if (G.tFazy > 2.6) {
+      if (G.tFazy > Obsluga.czas()) {
         faza('podTasma');
         G.tasmaCzas = 3 + Math.random() * 2;       // zielone światło pali się 3–5 s
         swiatla('zielone');
@@ -3068,7 +3073,7 @@ function aktualizujFaze(dt) {
       break;
     case 'podTasma':
       if (G.tFazy > G.tasmaCzas) {
-        faza('jazda'); G.startT = G.t; G.tasma = 0.001;
+        faza('jazda'); G.startT = G.t; G.tasma = 0.001; G.bikes.forEach(b => { b.lastLapT = G.t; });
         swiatla(null); ukryjKomunikat(); G.podpStart = '';
         Audio_.pyk(1180, 0.12, 'sine');
       }
@@ -3905,6 +3910,7 @@ function petla(teraz) {
       while (akumulator >= DT && n < 12) { G.t += DT; krokFizyki(DT); akumulator -= DT; n++; }
       if (n >= 12) akumulator = 0;
     }
+    Obsluga.krok(dt);
     aktualizujModele(dt);
     malujT -= dt;
     if (malujT <= 0) { malujT = Jakosc.p.torCo; malujTor(); }
@@ -3915,7 +3921,8 @@ function petla(teraz) {
   const zKasku = G.kamera === 1 && G.faza !== 'prezentacja';
   for (const b of G.bikes) schowajKask(b, zKasku && b === cel);
   if (cel) {
-    if (G.faza === 'prezentacja') {
+    if (G.faza === 'prezentacja' && Obsluga.kamera(kam)) kamStan.ciecie = true;      // ujęcia z transmisji
+    else if (G.faza === 'prezentacja') {
       const a = G.tFazy * 0.55;
       // przelot od strony murawy: pełny okrąg zahaczał o bandę i trybuny
       const c = fromTrack(TRK.START_S + 6, 0), wz = Math.cos(a) * 16, wp = -(3.5 + 12 * Math.abs(Math.sin(a)));
@@ -3931,7 +3938,7 @@ function petla(teraz) {
   // migotały przy każdym przesunięciu.
   const P = Jakosc.p, tx = P.cienie ? (2 * P.cienZasieg / P.cienMapa) : 0.01;
   const cx = cel ? Math.round(cel.x / tx) * tx : 0, cz = cel ? Math.round(cel.z / tx) * tx : 0;
-  slonce.target.position.set(cx, 0, cz);
+  slonce.target.position.set(cx, 0, cz); Obsluga.srodek.x = cx; Obsluga.srodek.z = cz;
   // Kierunek od pierwszego masztu; nie niżej niż ok. 20°, żeby cień nie rozciągał
   // się po całej mapie.
   const m0 = Swiatlo.maszty[0];
@@ -4034,6 +4041,7 @@ function przelaczStrone() {
   el('stronaGosc').setAttribute('aria-pressed', !G.jestemGospodarzem);
   odswiezWyborDruzyn();
 }
+el('pominBtn').addEventListener('pointerdown', e => { e.preventDefault(); Obsluga.pomin(); });
 el('dokonczBtn').addEventListener('click', () => dokonczBieg());
 el('widokProgram').addEventListener('click', () => przelaczWidok(false));
 el('widokKarta').addEventListener('click', () => przelaczWidok(true));
