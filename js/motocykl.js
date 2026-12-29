@@ -15,7 +15,7 @@
 
 /* ---------- wspólny materiał: połysk i metal z wierzchołków, fałdy z mapy ---------- */
 function materialModelu(o) {
-  const m = new THREE.MeshStandardMaterial({ map: o.map, vertexColors: !!o.kolory, skinning: !!o.skin,
+  const m = new THREE.MeshStandardMaterial({ map: o.map || null, vertexColors: !!o.kolory, skinning: !!o.skin,
     roughness: 1, metalness: 1, side: o.side || THREE.FrontSide });
   m.envMapIntensity = o.odbicia || 1;
   const faldy = o.faldy;

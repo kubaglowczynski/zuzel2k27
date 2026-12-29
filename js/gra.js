@@ -734,7 +734,7 @@ function materialDlaJakosci(m) {
   let l = _lambert.get(m);
   if (!l) {
     l = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, side: m.side, transparent: m.transparent,
-      opacity: m.opacity, skinning: m.skinning, depthWrite: m.depthWrite, vertexColors: m.vertexColors });
+      opacity: m.opacity, skinning: m.skinning, depthWrite: m.depthWrite, vertexColors: m.vertexColors, alphaTest: m.alphaTest });
     // metal bez odbić wychodzi płaski — dostaje tę samą mapę stadionu co PBR
     if (m.metalness > 0.5 && !m.skinning) { l.envMap = Swiatlo.texOtoczenia; l.combine = THREE.MixOperation; l.reflectivity = 0.45; }
     l.userData.std = m;

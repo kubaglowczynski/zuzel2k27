@@ -19,7 +19,7 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/zuzlowiec.js     zawodnik: kombinezon, kask, buty
     js/zawodnik3d.js    ustawianie kości zawodnika do pozy
     js/kevlar.js        kombinezon poprzedniego modelu, tylko dla podglad.html
-    modele/             siatki zawodnika i tekstury
+    modele/             siatki zawodnika i ludzi na stadionie, tekstury
 
 ## Uruchomienie w VS Code (zalecane)
 
@@ -97,9 +97,18 @@ CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowani
 Każdy nowy bieg zaczyna prezentacja (ok. 10 s): panie z numerami zawodników,
 kierownik startu zapraszający pod taśmę i zejście pań na krzesła na murawie.
 **Enter** albo przycisk na ekranie pomija ją, a powtórka biegu ma tylko krótką
-wersję. Przy zielonym świetle kierownik przechodzi za zawodników, po starcie
-schodzi do maszyny startowej. Wirażowi podnoszą czerwone chorągiewki, gdy bieg
-zostaje przerwany. Kolejność i czasy zebrane są w `js/obsluga.js`.
+wersję. Przy zielonym świetle kierownik przechodzi za zawodników, a po starcie
+schodzi na murawę. Wirażowi podnoszą czerwone chorągiewki, gdy bieg zostaje
+przerwany. Kolejność i czasy zebrane są w `js/obsluga.js`.
+
+Sylwetki są w `modele/ludzie.bin` (na niskiej grafice `ludzie-lekki.bin`),
+skóra, włosy i brwi w `modele/tekstury/ludzie-*.jpg`. Kombinezony, bluzy
+i tablice maluje kod. Pliki wczytują się w tle: dopóki ich nie ma, bieg odbywa
+się bez obsługi na torze. Osoby stojące dalej niż ok. 24 m rysowane są prościej.
+
+Ciała, ubrania i włosy pochodzą z MakeHuman i jego paczek społeczności
+(m.in. włosy: culturalibre, sonntag78), wszystko na licencji CC0; twarze nie
+przedstawiają prawdziwych osób.
 
 ## Gdy podgląd nie wczytuje modelu
 
