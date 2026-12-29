@@ -21,11 +21,10 @@ const Jakosc = (() => {
     niska: {
       antialias: false, pikseleMax: 1, skalaMin: 0.55,
       cienie: false, cienMapa: 0, cienZasieg: 0, cienieMiekkie: false,
-      lampy: false,            // 4 światła punktowe przy masztach
-      kibice: 1100, glowyDetal: 0,
+      kibice: 2400,
       grudy: 0.45,             // ułamek cząstek ziemi spod koła
       kurz: 0,                 // chmury kurzu za motocyklami
-      poswiata: true, snopy: false, gwiazdy: 300,
+      poswiata: true, snopy: false, gwiazdy: 140,
       model3d: false,          // zawodnik z brył zamiast skórowanego modelu
       torCo: 0.55, torW: 1024, torH: 128, aniz: 2,
       rozmycieKol: false, rozmycieHud: false,
@@ -35,10 +34,9 @@ const Jakosc = (() => {
     srednia: {
       antialias: false, pikseleMax: 1.5, skalaMin: 0.7,
       cienie: true, cienMapa: 1024, cienZasieg: 38, cienieMiekkie: false,
-      lampy: true,
-      kibice: 2200, glowyDetal: 0,
+      kibice: 5200,
       grudy: 0.75, kurz: 140,
-      poswiata: true, snopy: true, gwiazdy: 600,
+      poswiata: true, snopy: true, gwiazdy: 140,
       model3d: true,
       torCo: 0.36, torW: 2048, torH: 128, aniz: 4,
       rozmycieKol: true, rozmycieHud: false,
@@ -47,10 +45,9 @@ const Jakosc = (() => {
     wysoka: {
       antialias: true, pikseleMax: 2, skalaMin: 0.75,
       cienie: true, cienMapa: 2048, cienZasieg: 46, cienieMiekkie: true,
-      lampy: true,
-      kibice: 3600, glowyDetal: 1,
+      kibice: 7600,
       grudy: 1, kurz: 260,
-      poswiata: true, snopy: true, gwiazdy: 900,
+      poswiata: true, snopy: true, gwiazdy: 140,
       model3d: true,
       torCo: 0.28, torW: 2048, torH: 256, aniz: 8,
       rozmycieKol: true, rozmycieHud: true,

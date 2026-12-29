@@ -37,7 +37,7 @@ const Zawodnik3D = {
       map: this.baza.tekstura(opcje),
       normalMap: this.baza.mapaNorm,
       normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.74, metalness: 0.0, skinning: true
+      roughness: 0.62, metalness: 0.0, skinning: true
     });
     rodzic.add(klon);
     const K = {};

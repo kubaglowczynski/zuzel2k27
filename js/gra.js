@@ -683,22 +683,42 @@ const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('scen
   antialias: Jakosc.p0.antialias, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Jakosc.p.pikseleMax));
 renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.CustomToneMapping;      // krzywa i tonacja z js/swiatlo.js
 renderer.toneMappingExposure = G.jasnosc;
 renderer.shadowMap.enabled = Jakosc.p.cienie;
 renderer.shadowMap.type = Jakosc.p.cienieMiekkie ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
 const scena = new THREE.Scene();
 scena.background = new THREE.Color(0x070b10);
+scena.environment = Swiatlo.texOtoczenia;            // odbicia w chromie, lakierze i kaskach
 // kopuła nieba z delikatną łuną — bez niej nad trybunami zieje czarna dziura
 (function niebo() {
-  const c = plotno(4, 256), x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.00, '#04060a'); g.addColorStop(0.55, '#0a1119');
-  g.addColorStop(0.82, '#1b2735'); g.addColorStop(1.00, '#2b3444');
-  x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+  // Późny zmierzch: granat w zenicie, resztka ciepłej łuny nad horyzontem
+  // i chmury podświetlone od dołu przez miasto. Jeden odczyt tekstury na piksel.
+  const W = 1024, H = 512, c = plotno(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H / 2);
+  g.addColorStop(0.00, '#070a12'); g.addColorStop(0.45, '#101826');
+  g.addColorStop(0.74, '#222d40'); g.addColorStop(0.90, '#454c5c'); g.addColorStop(1.00, '#6b6058');
+  x.fillStyle = g; x.fillRect(0, 0, W, H / 2);
+  x.fillStyle = '#20242c'; x.fillRect(0, H / 2, W, H / 2);
+  for (let i = 0; i < 150; i++) {
+    const v = Math.pow(Math.random(), 0.6), py = H * (0.16 + 0.32 * v), px = Math.random() * W;
+    const rx = 40 + Math.random() * 130, ry = (4 + Math.random() * 11) * (1.3 - v * 0.6);
+    const jasne = Math.random() < 0.55, al = 0.05 + Math.random() * 0.10;
+    for (const d of [-W, 0, W]) {                 // zawinięcie, żeby nie było szwu
+      x.save(); x.translate(px + d, py); x.scale(rx, ry);
+      const q = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+      const k = jasne ? '118,118,138' : '10,15,28';
+      q.addColorStop(0, `rgba(${k},${al})`); q.addColorStop(1, `rgba(${k},0)`);
+      x.fillStyle = q; x.fillRect(-1, -1, 2, 2); x.restore();
+    }
+  }
+  // odrobina szumu rozbija pasy, w które układa się łagodny gradient w 8 bitach
+  const im = x.getImageData(0, 0, W, H / 2), pk = im.data;
+  for (let i = 0; i < pk.length; i += 4) { const n = (Math.random() - 0.5) * 3.2; pk[i] += n; pk[i + 1] += n; pk[i + 2] += n; }
+  x.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-  const kopula = new THREE.Mesh(new THREE.SphereGeometry(520, 16, 12),
+  const kopula = new THREE.Mesh(new THREE.SphereGeometry(520, 24, 16),
     new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
   // Kopułę rysujemy na końcu nieprzezroczystych obiektów: test głębi odrzuca
   // wtedy wszystko, co zasłaniają trybuny i tor, zamiast malować całe niebo pod spodem.
@@ -712,18 +732,18 @@ scena.background = new THREE.Color(0x070b10);
     const r = Math.sqrt(1 - h * h) * 500;
     pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = h * 500; pos[i * 3 + 2] = Math.sin(a) * r;
     // nisko nad horyzontem gwiazdy giną w łunie miasta
-    const j = (0.25 + Math.random() * 0.75) * clamp((h - 0.08) * 3, 0, 1);
+    const j = (0.25 + Math.random() * 0.75) * clamp((h - 0.30) * 2, 0, 1) * 0.7;
     kol[i * 3] = j; kol[i * 3 + 1] = j * 0.97; kol[i * 3 + 2] = j * (0.9 + Math.random() * 0.2);
   }
   const gg = new THREE.BufferGeometry();
   gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   gg.setAttribute('color', new THREE.BufferAttribute(kol, 3));
   const gw = new THREE.Points(gg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false,
-    vertexColors: true, fog: false, depthWrite: false, transparent: true, opacity: 0.85 }));
+    vertexColors: true, fog: false, depthWrite: false, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
   gw.frustumCulled = false;
   scena.add(gw);
 })();
-scena.fog = new THREE.Fog(0x121b26, 80, 330);
+scena.fog = new THREE.Fog(0x2b313c, 55, 400);
 const kam = new THREE.PerspectiveCamera(62, 1, 0.28, 900);
 
 // pole widzenia zadajemy w poziomie i przeliczamy na pionowe — inaczej przy wąskim
@@ -771,9 +791,15 @@ if (window.visualViewport) {
 }
 
 /* ---------- światło: mityng pod jupiterami ---------- */
-const polkula = new THREE.HemisphereLight(0x3d3d44, 0x1c130b, 0.44);
+// Świecą cztery maszty (budujStadion) i rozproszone światło nieba. Światło
+// kierunkowe ma moc zero: niesie tylko mapę cieni pierwszego masztu.
+const polkula = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+polkula.color.setRGB(...Swiatlo.NIEBO); polkula.groundColor.setRGB(...Swiatlo.ZIEMIA);
 scena.add(polkula);
-const slonce = new THREE.DirectionalLight(0xffefd8, 0.95);
+// Na niskim poziomie cztery lampy zastępuje sonda: ich światło złożone do
+// harmonik sferycznych. Shader Lamberta liczy ją i tak, w każdym wierzchołku.
+const sonda = new THREE.LightProbe(); sonda.intensity = 1; scena.add(sonda);
+const slonce = new THREE.DirectionalLight(0x000000, 1);
 slonce.position.set(48, 96, 40);
 scena.add(slonce); scena.add(slonce.target);
 const lampyMasztow = [];            // światła punktowe przy masztach — wypełnia budujStadion
@@ -790,14 +816,13 @@ function ustawCienie() {
     if (slonce.shadow.map && slonce.shadow.mapSize.x !== P.cienMapa) { slonce.shadow.map.dispose(); slonce.shadow.map = null; }
     slonce.shadow.mapSize.set(P.cienMapa, P.cienMapa);
     const sc = slonce.shadow.camera, r = P.cienZasieg;
-    sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 20; sc.far = 200;
+    sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 20; sc.far = 220;
     sc.updateProjectionMatrix();
-    slonce.shadow.bias = -0.0006; slonce.shadow.normalBias = 0.025;
+    slonce.shadow.bias = -0.0008; slonce.shadow.normalBias = 0.03;
   }
-  // Bez świateł punktowych scena ciemnieje — oddajemy to półkulą i kierunkowym.
-  lampyMasztow.forEach(l => { l.visible = P.lampy; });
-  polkula.intensity = P.lampy ? 0.44 : 0.62;
-  slonce.intensity = P.lampy ? 0.95 : 1.12;
+  lampyMasztow.forEach(l => { l.visible = !P.prosteMaterialy; });
+  polkula.visible = !P.prosteMaterialy;
+  Swiatlo.ustawSonde(sonda, P.prosteMaterialy ? 1 : 0, 0, 0);
   // liczba świateł i cienie są wkompilowane w shadery — trzeba je przebudować
   scena.traverse(o => {
     if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; });
@@ -805,7 +830,13 @@ function ustawCienie() {
 }
 
 /* ---------- pomocnicze ---------- */
-const M = (o) => new THREE.MeshStandardMaterial(o);
+// Kolor podany liczbą jest zapisany jak w CSS (sRGB) — na wejściu przeliczamy go
+// na wartości liniowe, inaczej czernie szarzały, a barwy były wyprane.
+const M = (o) => {
+  const m = new THREE.MeshStandardMaterial(o);
+  if (typeof o.color === 'number') m.color.convertSRGBToLinear();
+  return m;
+};
 
 /* Proste materiały dla słabego sprzętu. MeshStandardMaterial liczy oświetlenie
    fizycznie dla każdego piksela; Lambert liczy je w wierzchołkach, co na starej
@@ -819,8 +850,8 @@ function materialDlaJakosci(m) {
   if (!l) {
     l = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, side: m.side, transparent: m.transparent,
       opacity: m.opacity, skinning: m.skinning, depthWrite: m.depthWrite });
-    // metal bez odbić wychodzi płaski — rozjaśniamy go odrobinę, żeby chrom nie zszarzał
-    if (m.metalness > 0.5) l.color.multiplyScalar(1.12);
+    // metal bez odbić wychodzi płaski — dostaje tę samą mapę stadionu co PBR
+    if (m.metalness > 0.5 && !m.skinning) { l.envMap = Swiatlo.texOtoczenia; l.combine = THREE.MixOperation; l.reflectivity = 0.45; }
     l.userData.std = m;
     if (m.userData.shaderLambert) l.onBeforeCompile = m.userData.shaderLambert;
     _lambert.set(m, l);
@@ -926,6 +957,29 @@ const cRowniarka = plotno(TXW, TXH);
     x.fillRect(i / 320 * TXW, 0, TXW / 640, TXH);
   }
 })();
+// Bruzdy wzdłuż toru i plamy po polewaczce: malowane raz, nakładane przy każdym
+// odświeżeniu. W shaderze byłyby to dwa dodatkowe odczyty na każdy piksel toru.
+const cBruzdy = plotno(TXW, TXH);
+const wilgoc = new Float32Array(NS * NL);
+(function () {
+  const x = cBruzdy.getContext('2d');
+  const plamy = [];
+  for (let i = 0; i < 46; i++) plamy.push([Math.random() * NS, Math.random() * NL, 3 + Math.random() * 11, 1.5 + Math.random() * 4, 0.35 + Math.random() * 0.65]);
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NL; j++) {
+    let w = 0;
+    for (const [px, py, rx, ry, sila] of plamy) {
+      let dx = Math.abs(i - px); dx = Math.min(dx, NS - dx) / rx; const dy = (j - py) / ry;
+      w = Math.max(w, sila * clamp(1.25 - Math.hypot(dx, dy), 0, 1));
+    }
+    wilgoc[i * NL + j] = w;
+  }
+  for (let i = 0; i < TXH * 14; i++) {
+    const y = Math.random() * TXH, dl = TXW * (0.02 + Math.random() * 0.12), px = Math.random() * TXW, j = Math.random();
+    x.fillStyle = j > 0.5 ? `rgba(255,226,196,${0.02 + (j - 0.5) * 0.13})` : `rgba(22,10,4,${0.03 + j * 0.18})`;
+    const gr = 0.5 + Math.random() * TXH / 110;
+    x.fillRect(px, y, dl, gr); if (px + dl > TXW) x.fillRect(px - TXW, y, dl, gr);
+  }
+})();
 const texTor = new THREE.CanvasTexture(cTor);
 texTor.wrapS = THREE.RepeatWrapping; texTor.anisotropy = Math.min(Jakosc.p0.aniz, renderer.capabilities.getMaxAnisotropy());
 texTor.encoding = THREE.sRGBEncoding;
@@ -970,9 +1024,18 @@ const texZiarno = (() => {
     x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.arc(px + 0.6, py + 0.8, r, 0, TAU); x.fill();
     x.fillStyle = `rgba(255,255,255,${0.10 + Math.random() * 0.22})`; x.beginPath(); x.arc(px, py, r * 0.8, 0, TAU); x.fill();
   }
+  // R: jasność ziarna, G i B: nachylenie (pochodna wysokości) — shader dostaje
+  // barwę i relief jednym odczytem tekstury.
+  const im2 = x.getImageData(0, 0, N, N), q = im2.data, h = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) h[i] = q[i * 4];
+  for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+    const i = y * N + xx, l = y * N + (xx + N - 1) % N, p = y * N + (xx + 1) % N, g = ((y + N - 1) % N) * N + xx, dd = ((y + 1) % N) * N + xx;
+    q[i * 4 + 1] = clamp(128 + (h[l] - h[p]) * 1.6, 0, 255); q[i * 4 + 2] = clamp(128 + (h[g] - h[dd]) * 1.6, 0, 255);
+  }
+  x.putImageData(im2, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = Math.min(Jakosc.p0.aniz, renderer.capabilities.getMaxAnisotropy());
+  t.anisotropy = Math.min(Math.max(1, Jakosc.p0.aniz >> 1), renderer.capabilities.getMaxAnisotropy());
   return t;
 })();
 
@@ -996,9 +1059,11 @@ function malujTor() {
     let R = 118 + 82 * d, Gc = 76 + 56 * d, B = 52 + 38 * d;
     R = lerp(R, 56, p); Gc = lerp(Gc, 53, p); B = lerp(B, 56, p);
     R -= 12 * r; Gc -= 9 * r; B -= 6 * r;
+    // świeżo polane miejsca są ciemniejsze i mają połysk
+    const mk = wilgoc[k], c = 1 - 0.27 * mk; R *= c; Gc *= c; B *= c;
     d8[o] = R + od.r; d8[o + 1] = Gc + od.g; d8[o + 2] = B + od.b; d8[o + 3] = 255;
     // szorstkość (kanał G czyta three.js): luźna ziemia matowa, ubity dołek gładszy
-    szorstDane[o] = szorstDane[o + 1] = szorstDane[o + 2] = clamp(250 - 120 * p + 10 * d, 0, 255); szorstDane[o + 3] = 255;
+    szorstDane[o] = szorstDane[o + 1] = szorstDane[o + 2] = clamp(248 - 92 * p + 8 * d - 82 * mk, 0, 255); szorstDane[o + 3] = 255;
   }
   texSzorst.needsUpdate = true;
   xKom.putImageData(imKom, 0, 0);
@@ -1015,6 +1080,7 @@ function malujTor() {
     xTor.drawImage(cRowniarka, 0, 0);
     xTor.globalAlpha = 1;
   }
+  xTor.drawImage(cBruzdy, 0, 0);
   // biała linia przy krawężniku + linia startu/mety + numery pól
   const kx = TXW / 1536, ky = TXH / 192;          // grubości linii jak przy dawnym płótnie
   xTor.fillStyle = 'rgba(232,228,218,.62)'; xTor.fillRect(0, 0, TXW, Math.max(2, 3 * ky));
@@ -1078,234 +1144,39 @@ function budujTor() {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   const m = M({ map: texTor, roughnessMap: texSzorst, roughness: 1.0, metalness: 0.0 });
-  // Ziarno toru nakładane w shaderze: osobna tekstura powtarzana co ~2,4 m,
-  // przyciemniająca i rozjaśniająca barwę wokół wartości z głównej tekstury.
-  // Z bliska widać grudki, z daleka (mipmapy) ziarno uśrednia się do zera.
-  const powt = new THREE.Vector2(Math.round(TRK.L / 2.4), Math.max(2, Math.round(2 * TRK.HW / 2.4)));
-  const ziarno = (sh) => {
+  m.defines.BEZ_ODBIC = '';                 // ziemia nie odbija otoczenia, tylko łapie blask lamp
+  // Ziarno nakładane w shaderze z położenia w świecie, nie z UV toru: nie
+  // rozciąga się w łukach, a nachylenie od razu jest w osiach świata, więc
+  // relief nie potrzebuje stycznych: barwa i nierówności to jeden odczyt.
+  const wierz = (sh) => {
     sh.uniforms.mapaZiarna = { value: texZiarno };
-    sh.uniforms.powtZiarna = { value: powt };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSwiat;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSwiat = position.xz * 0.43;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D mapaZiarna;\nuniform vec2 powtZiarna;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D mapaZiarna; varying vec2 vSwiat;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float ziarno = texture2D(mapaZiarna, vUv * powtZiarna).r;
-        float ziarno2 = texture2D(mapaZiarna, vUv * powtZiarna * 0.27 + 0.31).r;
-        diffuseColor.rgb *= 0.55 + 0.90 * ziarno * (0.72 + 0.56 * ziarno2);`);
+        vec3 zd = texture2D(mapaZiarna, vSwiat).rgb;
+        diffuseColor.rgb *= vec3(0.70, 0.71, 0.76) * (0.40 + 1.20 * zd.r);`);
   };
   m.onBeforeCompile = (sh) => {
-    ziarno(sh);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + (0.5 - ziarno) * 0.25, 0.35, 1.0);`);
+    wierz(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (0.5 - zd.r) * 0.35, 0.40, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `
+        vec2 stok = (zd.gb - 0.502) * 1.3;
+        normal = normalize(normal + (viewMatrix * vec4(stok.x, 0.0, stok.y, 0.0)).xyz);`);
   };
-  m.userData.shaderLambert = ziarno;
+  m.userData.shaderLambert = (sh) => {
+    wierz(sh);
+    // bez oświetlenia na pikselu relief udajemy przyciemnieniem jednej strony grudek
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + (zd.g - 0.502) * 1.3;');
+  };
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;
   return mesh;
-}
-
-/* ---------- STADION ---------- */
-function wstega(latOd, latDo, yOd, yDo, mat, seg) {
-  const N = seg || 200, g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
-  for (let i = 0; i <= N; i++) {
-    const s = i / N * TRK.L;
-    const a = fromTrack(s, latOd), b = fromTrack(s, latDo);
-    pos.push(a.x, yOd + surfaceY(s, latOd), a.z, b.x, yDo + surfaceY(s, latDo), b.z);
-    uv.push(i / N * 26, 0, i / N * 26, 1);
-  }
-  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx); g.computeVertexNormals();
-  return new THREE.Mesh(g, mat);
-}
-function texBanda() {
-  const c = plotno(1024, 128), x = c.getContext('2d');
-  const kolory = ['#16243a', '#7d2b24', '#cfc9ba', '#1d3a2a', '#16243a', '#a8791c', '#141820', '#cfc9ba'];
-  let px = 0, i = 0;
-  while (px < 1024) {
-    const w = 78 + ((i * 53) % 66);
-    x.fillStyle = kolory[i % kolory.length]; x.fillRect(px, 0, w, 128);
-    x.fillStyle = 'rgba(0,0,0,.20)'; x.fillRect(px, 96, w, 32);
-    x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(px, 0, w, 5);
-    px += w; i++;
-  }
-  x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 0, 1024, 8);
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding;
-  return t;
-}
-function texSiatka() {
-  const c = plotno(64, 64), x = c.getContext('2d');
-  x.strokeStyle = 'rgba(190,205,215,.85)'; x.lineWidth = 3;
-  for (let i = 0; i <= 64; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(140, 3);
-  return t;
-}
-function texKrawez() {
-  const c = plotno(256, 32), x = c.getContext('2d');
-  for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#c8392c' : '#eceae2'; x.fillRect(i * 32, 0, 32, 32); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(1, 1); t.encoding = THREE.sRGBEncoding;
-  return t;
-}
-
-function budujStadion(root) {
-  const przed = new Set(root.children);
-  // murawa wewnętrzna
-  const gPole = new THREE.BufferGeometry(); {
-    const pos = [0, -0.02, 0], idx = [];
-    const N = 160;
-    for (let i = 0; i <= N; i++) { const p = fromTrack(i / N * TRK.L, -TRK.HW - 0.05); pos.push(p.x, -0.02, p.z); }
-    for (let i = 1; i <= N; i++) idx.push(0, i, i + 1);
-    gPole.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    gPole.setIndex(idx); gPole.computeVertexNormals();
-  }
-  const murawa = new THREE.Mesh(gPole, M({ color: 0x2f5a1e, roughness: 1 }));
-  murawa.receiveShadow = true; root.add(murawa);
-
-  // krawężnik
-  const kr = wstega(-TRK.HW - 0.42, -TRK.HW, 0.13, 0.13, M({ map: texKrawez(), roughness: .8 }), 240);
-  const kr2 = wstega(-TRK.HW - 0.42, -TRK.HW - 0.42, 0.0, 0.13, M({ color: 0xd8d4c8, roughness: .9 }), 240);
-  root.add(kr); root.add(kr2);
-
-  // banda dmuchana + siatka nad nią
-  const banda = wstega(TRK.HW + 0.15, TRK.HW + 0.15, 0.0, 1.25, M({ map: texBanda(), roughness: .78, side: THREE.DoubleSide }), 240);
-  banda.receiveShadow = true; root.add(banda);
-  const gora = wstega(TRK.HW + 0.15, TRK.HW + 0.15, 1.25, 1.42, M({ color: 0x22282f, roughness: .7, side: THREE.DoubleSide }), 240);
-  root.add(gora);
-  const siatka = wstega(TRK.HW + 0.2, TRK.HW + 0.2, 1.42, 3.5,
-    new THREE.MeshBasicMaterial({ map: texSiatka(), transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }), 240);
-  // Półprzezroczysta siatka zasłania pół ekranu i jest rysowana na wszystkim za nią —
-  // na słabym sprzęcie to spory koszt za ledwie widoczny detal.
-  siatka.userData.osobno = true; siatka.userData.tylkoLepsza = true;
-  siatka.visible = !Jakosc.p.prosteMaterialy;
-  root.add(siatka);
-  // słupki siatki
-  const slupM = M({ color: 0x2b3239, roughness: .6, metalness: .3 });
-  for (let i = 0; i < 64; i++) {
-    const p = fromTrack(i / 64 * TRK.L, TRK.HW + 0.2);
-    const s = rura(0.06, 0.06, 3.6, slupM, 6);
-    s.position.set(p.x, 1.8 + surfaceY(i / 64 * TRK.L, TRK.HW + 0.2), p.z); root.add(s);
-  }
-
-  // Nazwa miasta co jakiś czas na bandzie — biały napis na tabliczce zwróconej
-  // do toru. Płaszczyzna jest obracana przez lookAt, więc tekst nie jest odbity.
-  if (G.klubGosp) {
-    const c = plotno(512, 96), x = c.getContext('2d');
-    x.fillStyle = '#f2f4f6';
-    x.font = '700 60px "Barlow Condensed", Arial, sans-serif';
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(G.klubGosp.m.toUpperCase(), 256, 52);
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    const mat = M({ map: tex, transparent: true, roughness: .9, side: THREE.DoubleSide });
-    const ILE = 10;
-    for (let i = 0; i < ILE; i++) {
-      const st = (i + 0.35) / ILE * TRK.L;
-      const q = fromTrack(st, TRK.HW + 0.10), sr = fromTrack(st, 0);
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.58), mat);
-      pl.position.set(q.x, surfaceY(st, TRK.HW) + 0.66, q.z);
-      pl.lookAt(sr.x, pl.position.y, sr.z);
-      root.add(pl);
-    }
-  }
-
-  // teren za bandą
-  const gZ = new THREE.BufferGeometry(); {
-    const pos = [], idx = [], N = 160;
-    for (let i = 0; i <= N; i++) {
-      const s = i / N * TRK.L, a = fromTrack(s, TRK.HW + 0.2), b = fromTrack(s, TRK.HW + 26);
-      pos.push(a.x, 0, a.z, b.x, -0.6, b.z);
-    }
-    for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-    gZ.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gZ.setIndex(idx); gZ.computeVertexNormals();
-  }
-  root.add(new THREE.Mesh(gZ, M({ color: 0x171c22, roughness: 1 })));
-
-  // trybuny: schodkowe pierścienie + kibice
-  const trybM = M({ color: 0x191e25, roughness: .95 });
-  const stopnie = 9;
-  for (let k = 0; k < stopnie; k++) {
-    const l0 = TRK.HW + 4.0 + k * 1.55, l1 = l0 + 1.55;
-    const y = 1.2 + k * 0.92;
-    root.add(wstega(l0, l1, y, y, trybM, 150));
-    root.add(wstega(l1, l1, y, y + 0.92, M({ color: 0x11161c, roughness: .96 }), 150));
-  }
-  // Kibiców jest kilka tysięcy, więc liczy się każdy trójkąt: głowa jako
-  // dwudziestościan (20 trójkątów) zamiast kuli (60) wygląda z trybun tak samo.
-  const ILE = Jakosc.p.kibice;
-  const kibicM = M({ roughness: .95 });   // barwy z instanceColor, nie z atrybutu color
-  const glowaM = M({ roughness: .9 });
-  const tulowie = new THREE.InstancedMesh(new THREE.BoxGeometry(0.40, 0.62, 0.32), kibicM, ILE);
-  const glowy = new THREE.InstancedMesh(Jakosc.p.glowyDetal
-    ? new THREE.SphereGeometry(0.115, 6, 5) : new THREE.IcosahedronGeometry(0.118, 0), glowaM, ILE);
-  const kolor = new THREE.Color(), skora = new THREE.Color(), dummy = new THREE.Object3D();
-  const paleta = [0x141b24, 0x1e2833, 0x3f1d1c, 0x1a3049, 0x5c5850, 0x0f151d, 0x33231a, 0x5e4b21, 0x18342a, 0x242c36];
-  const cera = [0x8a6a4e, 0x745036, 0x9c7c5f, 0x574033];
-  for (let i = 0; i < ILE; i++) {
-    const k = Math.floor(Math.random() * stopnie);
-    const st = Math.random() * TRK.L, lat = TRK.HW + 4.6 + k * 1.55 + Math.random() * 0.9;
-    const p = fromTrack(st, lat);
-    const y = 1.2 + k * 0.92, sk = 0.86 + Math.random() * 0.3;
-    const obr = Math.atan2(-p.hx, -p.hz) + (Math.random() - .5) * 0.5;
-    dummy.position.set(p.x, y + 0.31 * sk, p.z); dummy.rotation.set(0, obr, 0); dummy.scale.setScalar(sk);
-    dummy.updateMatrix(); tulowie.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(p.x, y + 0.72 * sk, p.z);
-    dummy.updateMatrix(); glowy.setMatrixAt(i, dummy.matrix);
-    kolor.setHex(paleta[(Math.random() * paleta.length) | 0]); tulowie.setColorAt(i, kolor);
-    skora.setHex(cera[(Math.random() * cera.length) | 0]); glowy.setColorAt(i, skora);
-  }
-  tulowie.instanceMatrix.needsUpdate = true; glowy.instanceMatrix.needsUpdate = true;
-  root.add(tulowie); root.add(glowy);
-
-  Flagi.buduj(root, G.klubGosp);
-
-  // dach nad trybunami
-  const dach = wstega(TRK.HW + 5.5, TRK.HW + 19, 11.6, 12.4, M({ color: 0x0d1218, roughness: .95, side: THREE.DoubleSide }), 150);
-  root.add(dach);
-
-  // maszty oświetleniowe
-  const kratM = M({ color: 0x39424c, roughness: .55, metalness: .55 });
-  const lampM = new THREE.MeshBasicMaterial({ color: 0xfff2d4 });
-  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
-    const x = sx * (TRK.S + TRK.R + 20), z = sz * (TRK.R + 20);
-    const g = new THREE.Group(); g.position.set(x, 0, z);
-    for (let i = 0; i < 4; i++) {
-      const s = rura(0.26, 0.34, 26, kratM, 6);
-      s.position.set((i % 2 ? 1 : -1) * 0.9, 13, (i < 2 ? 1 : -1) * 0.9); g.add(s);
-    }
-    for (let i = 0; i < 7; i++) {
-      const p = pudlo(2.2, 0.12, 0.12, kratM); p.position.set(0, 2 + i * 3.4, 0.9); g.add(p);
-      const q = pudlo(0.12, 0.12, 2.2, kratM); q.position.set(0.9, 2 + i * 3.4, 0); g.add(q);
-    }
-    const glowa = pudlo(6.4, 3.4, 1.0, M({ color: 0x2b333c, roughness: .6 }));
-    glowa.position.set(0, 27.4, 0); glowa.lookAt(0, 8, 0); g.add(glowa);
-    for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) {
-      const l = pudlo(1.3, 1.3, 0.16, lampM);
-      l.position.set(-2.4 + a * 1.6, 26.6 + b * 1.5, 0); l.lookAt(0, 6, 0); g.add(l);
-    }
-    const pl = new THREE.PointLight(0xffeacb, 1.05, 195, 2);
-    pl.position.set(x * 0.88, 34, z * 0.88); root.add(pl);
-    pl.visible = Jakosc.p.lampy; lampyMasztow.push(pl);
-    root.add(g);
-    Jupitery.dodaj(root, g, x, z);
-  });
-
-  // wieża sędziego
-  const wieza = new THREE.Group();
-  const wp = fromTrack(TRK.START_S + 8, TRK.HW + 9);
-  wieza.position.set(wp.x, 0, wp.z);
-  const noga = pudlo(3.2, 8, 3.2, M({ color: 0x232a32, roughness: .9 })); noga.position.y = 4; wieza.add(noga);
-  const kab = pudlo(5.0, 2.6, 3.6, M({ color: 0x2e3742, roughness: .7 })); kab.position.y = 9.3; wieza.add(kab);
-  const szyba = pudlo(4.6, 1.5, 0.1, new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: .35 }));
-  szyba.position.set(0, 9.5, -1.85); wieza.add(szyba);
-  wieza.lookAt(0, 0, 0);
-  root.add(wieza);
-
-  // Statyczne bryły stadionu (setki słupków, kratownic, stopni trybun) łączymy
-  // w jedną siatkę na materiał. Każda osobna siatka to osobne wywołanie rysowania,
-  // a na starym komputerze to właśnie ich liczba, nie trójkąty, zjada klatki.
-  const doScalenia = root.children.filter(o => !przed.has(o) && !o.isLight && !o.isInstancedMesh &&
-    !o.isSprite && !o.userData.osobno);
-  scalSiatki(root, doScalenia, { cien: false, odbiera: true });
 }
 
 /* ---------- MASZYNA STARTOWA (taśma) ---------- */
@@ -1602,19 +1473,21 @@ const MAT_PLAMY = (() => {
 
 function budujMotocykl(z) {
   z.numer = z.numer || 1;
-  const kaskKol = new THREE.Color(z.kask), kevlar = new THREE.Color(z.kevlar), pas = new THREE.Color(z.pas);
-  const mRama = M({ color: 0xb9c0c8, roughness: .40, metalness: .70 });
-  const mCzarny = M({ color: 0x15181c, roughness: .70 });
-  const mSilnik = M({ color: 0x9aa2aa, roughness: .45, metalness: .65 });
-  const mChrom = M({ color: 0xdde4ea, roughness: .22, metalness: .90 });
+  // barwy klubów są zapisane jak w CSS; shader liczy na wartościach liniowych
+  const kolLin = k => new THREE.Color(k).convertSRGBToLinear();
+  const kaskKol = kolLin(z.kask), kevlar = kolLin(z.kevlar), pas = kolLin(z.pas);
+  const mRama = M({ color: 0xcdd2d8, roughness: .30, metalness: .85 });
+  const mCzarny = M({ color: 0x24272b, roughness: .55 });
+  const mSilnik = M({ color: 0xc0c6cc, roughness: .42, metalness: .80 });
+  const mChrom = M({ color: 0xf3f5f7, roughness: .13, metalness: 1.0 });
   const mOpona = M({ map: texOpona, roughness: .95 });
   const mKevlar = M({ color: kevlar, roughness: .58 });
   const mPas = M({ color: pas, roughness: .55 });
-  const mKask = M({ color: kaskKol, roughness: .34 });
+  const mKask = M({ color: kaskKol, roughness: .16 });        // lakier
   const mCien = M({ color: kevlar.clone().multiplyScalar(0.52), roughness: .62 });
-  const mRek = M({ color: 0xe7e4dc, roughness: .62 });
+  const mRek = M({ color: 0x33363b, roughness: .62 });
   const mBut = M({ color: 0x14171a, roughness: .58 });
-  const mStal = M({ color: 0xc3ccd4, roughness: .28, metalness: .85 });
+  const mStal = M({ color: 0xe0e4e8, roughness: .24, metalness: .95 });
 
   const root = new THREE.Group();
   const przechyl = new THREE.Group(); root.add(przechyl);
@@ -1627,9 +1500,9 @@ function budujMotocykl(z) {
   //  Szprychy i bieżnik idą przez InstancedMesh — w oryginale to 96 siatek.
   // ===================================================================
   const K = 0.70;
-  const mJasny = M({ color: 0xd7d9dc, roughness: .66, metalness: .05 });
-  const mKorpus = M({ map: texPokrowiec(z.kevlar, z.pas, z.numer), roughness: .70, side: THREE.DoubleSide });
-  const mTablica = M({ map: texPlyta(z.kevlar, z.pas, z.numer), roughness: .70, side: THREE.DoubleSide });
+  const mJasny = M({ color: 0xd2d5d9, roughness: .34 });
+  const mKorpus = M({ map: texPokrowiec(z.kevlar, z.pas, z.numer), roughness: .36, side: THREE.DoubleSide });
+  const mTablica = M({ map: texPlyta(z.kevlar, z.pas, z.numer), roughness: .36, side: THREE.DoubleSide });
   const OSKR = new THREE.Vector3(0, 1.13 * K, 0.775 * K);      // oś skrętu = główka ramy
 
   // punkt modelu (wzdłuż, wysokość, bok) -> układ gry
@@ -1892,7 +1765,7 @@ function budujMotocykl(z) {
 
   // ---------- głowa ----------
   const glowa = new THREE.Group(); mot.add(glowa); CZ.glowa = glowa;
-  const mSkorupa = M({ color: 0xeceae4, roughness: .32 });
+  const mSkorupa = M({ color: 0xeceae4, roughness: .16 });
   const skorupa = kulaS(0.140, mSkorupa, 0.96, 1.00, 1.08); glowa.add(skorupa);
   // pałąk podbródkowy: wycinek torusa daje kształt kasku pełnego
   const palak = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.046, 8, 16, Math.PI * 1.05), mSkorupa);
@@ -1955,34 +1828,64 @@ const Roost = (() => {
   const N = 1100;
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
-  const vel = new Float32Array(N * 3), zyc = new Float32Array(N);
+  const vel = new Float32Array(N * 3), zyc = new Float32Array(N), gr0 = new Float32Array(N);   // gr0: poziom toru
   for (let i = 0; i < N; i++) { pos[i * 3 + 1] = -999; }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const c = plotno(32, 32), x = c.getContext('2d');
-  const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.65)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-  const mat = new THREE.PointsMaterial({
-    size: 0.17, map: new THREE.CanvasTexture(c), vertexColors: true,
-    transparent: true, opacity: 0.92, depthWrite: false, sizeAttenuation: true,
-    blending: THREE.NormalBlending
+  // Grudki, nie kółka: nieregularny obrys, światło z góry, każda innej wielkości.
+  const c = plotno(64, 64), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 8, 0, 56); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#5e5e5e');
+  x.fillStyle = g; x.beginPath();
+  for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = 19 + Math.random() * 10; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }
+  x.closePath(); x.fill();
+  const roz = new Float32Array(N);
+  for (let i = 0; i < N; i++) roz[i] = 0.022 + Math.pow(Math.random(), 4) * 0.075;
+  geo.setAttribute('aRozm', new THREE.BufferAttribute(roz, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { skala: { value: 400 } }]),
+    vertexShader: `
+      attribute float aRozm; attribute vec3 color; uniform float skala; varying vec4 vKol;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        float px = aRozm * skala / max(-mvPosition.z, 0.4);
+        gl_PointSize = clamp(px, 1.6, 15.0);
+        // drobinki mniejsze od piksela blakną, a te tuż przed obiektywem znikają
+        vKol = vec4(color, min(px / 1.6, 1.0) * smoothstep(0.7, 2.2, -mvPosition.z));
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      uniform sampler2D mapa; varying vec4 vKol;
+      #include <fog_pars_fragment>
+      void main() {
+        vec4 t = texture2D(mapa, gl_PointCoord);
+        float a = t.a * vKol.a;
+        if (a < 0.05) discard;
+        gl_FragColor = vec4(vKol.rgb * (0.35 + 1.1 * t.r), a);
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+        #include <fog_fragment>
+      }`,
+    transparent: true, depthWrite: false, fog: true
   });
+  mat.uniforms.mapa = { value: new THREE.CanvasTexture(c) };
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
   let kursor = 0;
   return {
     mesh: pts,
+    ustawSkale(px) { mat.uniforms.skala.value = px; },
     emituj(b, ile) {
       const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
       const lx = Math.cos(b.psi), lz = -Math.sin(b.psi);
       const bx = b.x - fx * 0.62, bz = b.z - fz * 0.62;
-      const v = b.speed;
+      const v = b.speed, y0 = surfaceY(b.s, b.lat);          // tor w łuku jest podniesiony
       for (let k = 0; k < ile; k++) {
         const i = kursor = (kursor + 1) % N;
         pos[i * 3] = bx + (Math.random() - .5) * 0.28;
-        pos[i * 3 + 1] = 0.10 + Math.random() * 0.12;
+        gr0[i] = y0;
+        pos[i * 3 + 1] = y0 + 0.10 + Math.random() * 0.12;
         pos[i * 3 + 2] = bz + (Math.random() - .5) * 0.28;
         // ziemia leci do tyłu i na zewnątrz łuku
         const wyrzut = 3.2 + Math.random() * 5.5;
@@ -1991,8 +1894,8 @@ const Roost = (() => {
         vel[i * 3 + 1] = 2.4 + Math.random() * 4.4 + v * 0.05;
         vel[i * 3 + 2] = -fz * wyrzut - lz * bok * 1.6 + (Math.random() - .5) * 1.6;
         zyc[i] = 0.55 + Math.random() * 0.75;
-        const j = 0.55 + Math.random() * 0.42;
-        col[i * 3] = 0.34 * j; col[i * 3 + 1] = 0.23 * j; col[i * 3 + 2] = 0.16 * j;
+        const j = 0.5 + Math.random() * 0.6;
+        col[i * 3] = 0.42 * j; col[i * 3 + 1] = 0.22 * j; col[i * 3 + 2] = 0.13 * j;
       }
     },
     kurz(x0, y0, z0) {
@@ -2000,7 +1903,7 @@ const Roost = (() => {
       pos[i * 3] = x0 + (Math.random() - .5) * 2.2; pos[i * 3 + 1] = y0 + Math.random() * 1.2;
       pos[i * 3 + 2] = z0 + (Math.random() - .5) * 2.2;
       vel[i * 3] = (Math.random() - .5) * 0.7; vel[i * 3 + 1] = 0.3 + Math.random() * 0.5; vel[i * 3 + 2] = (Math.random() - .5) * 0.7;
-      zyc[i] = 1.4 + Math.random(); col[i * 3] = 0.26; col[i * 3 + 1] = 0.20; col[i * 3 + 2] = 0.16;
+      gr0[i] = 0; zyc[i] = 1.4 + Math.random(); col[i * 3] = 0.26; col[i * 3 + 1] = 0.20; col[i * 3 + 2] = 0.16;
     },
     krok(dt) {
       for (let i = 0; i < N; i++) {
@@ -2011,7 +1914,7 @@ const Roost = (() => {
         const op = Math.pow(0.28, dt);
         vel[i * 3] *= op; vel[i * 3 + 2] *= op;
         pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-        if (pos[i * 3 + 1] < 0.03) { pos[i * 3 + 1] = 0.03; vel[i * 3 + 1] *= -0.16; }
+        if (pos[i * 3 + 1] < gr0[i] + 0.03) { pos[i * 3 + 1] = gr0[i] + 0.03; vel[i * 3 + 1] *= -0.16; }
         const f = Math.min(1, zyc[i] * 1.9);
         col[i * 3] *= 0.985; col[i * 3 + 1] *= 0.985; col[i * 3 + 2] *= 0.985;
         if (f < 1) { col[i * 3] *= 0.97; col[i * 3 + 1] *= 0.97; col[i * 3 + 2] *= 0.97; }
@@ -2032,15 +1935,16 @@ const Kurz = (() => {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(N * 3), alf = new Float32Array(N), roz = new Float32Array(N);
   const vel = new Float32Array(N * 3), zyc = new Float32Array(N), zyc0 = new Float32Array(N);
-  const r0 = new Float32Array(N), a0 = new Float32Array(N);
+  const r0 = new Float32Array(N), a0 = new Float32Array(N), gr0 = new Float32Array(N);
   for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aAlfa', new THREE.BufferAttribute(alf, 1));
   geo.setAttribute('aRozm', new THREE.BufferAttribute(roz, 1));
+  geo.setAttribute('aGrunt', new THREE.BufferAttribute(gr0, 1));
   const c = plotno(64, 64), x = c.getContext('2d');
   // nieregularny kłąb zamiast idealnego koła
   for (let k = 0; k < 7; k++) {
-    const cx = 32 + (Math.random() - .5) * 18, cy = 32 + (Math.random() - .5) * 18, r = 14 + Math.random() * 12;
+    const cx = 32 + (Math.random() - .5) * 17, cy = 32 + (Math.random() - .5) * 17, r = 12 + Math.random() * 10;
     const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
     g.addColorStop(0, 'rgba(255,255,255,.34)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
@@ -2052,21 +1956,23 @@ const Kurz = (() => {
       skala: { value: 400 }
     }]),
     vertexShader: `
-      attribute float aAlfa; attribute float aRozm;
-      uniform float skala; varying float vAlfa;
+      attribute float aAlfa; attribute float aRozm; attribute float aGrunt;
+      uniform float skala; varying float vAlfa; varying vec2 vWys;
       #include <fog_pars_vertex>
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         gl_PointSize = aRozm * skala / max(-mvPosition.z, 0.5);
-        vAlfa = aAlfa;
+        vAlfa = aAlfa * smoothstep(0.6, 3.0, -mvPosition.z);
+        vWys = vec2(position.y - aGrunt + aRozm * 0.5, aRozm);
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform sampler2D mapa; uniform vec3 barwa; varying float vAlfa;
+      uniform sampler2D mapa; uniform vec3 barwa; varying float vAlfa; varying vec2 vWys;
       #include <fog_pars_fragment>
       void main() {
-        float a = texture2D(mapa, gl_PointCoord).a * vAlfa;
+        // chmura zanika tuż nad ziemią — inaczej tor ucinał ją prostą krawędzią
+        float a = texture2D(mapa, gl_PointCoord).a * vAlfa * smoothstep(0.02, 0.7, vWys.x - gl_PointCoord.y * vWys.y);
         if (a < 0.004) discard;
         gl_FragColor = vec4(barwa, a);
         #include <fog_fragment>
@@ -2080,13 +1986,14 @@ const Kurz = (() => {
     mesh: pts,
     // skala rozmiaru zależy od wysokości obrazu w pikselach i pola widzenia
     wyczysc() { zyc.fill(0); alf.fill(0); for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999; geo.attributes.aAlfa.needsUpdate = true; geo.attributes.position.needsUpdate = true; },
-    ustawSkale(hPix) { mat.uniforms.skala.value = hPix / (2 * Math.tan(kam.fov * Math.PI / 360)); },
+    ustawSkale(px) { mat.uniforms.skala.value = px; },
     emituj(b, sila) {
       if (!Jakosc.p.kurz || Math.random() * N > Jakosc.p.kurz) return;
       const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
       const i = kursor = (kursor + 1) % N;
       pos[i * 3] = b.x - fx * 0.9 + (Math.random() - .5) * 0.6;
-      pos[i * 3 + 1] = 0.35 + Math.random() * 0.3;
+      gr0[i] = surfaceY(b.s, b.lat);
+      pos[i * 3 + 1] = gr0[i] + 0.45 + Math.random() * 0.3;
       pos[i * 3 + 2] = b.z - fz * 0.9 + (Math.random() - .5) * 0.6;
       const bok = Math.sign(b.slipAng || 1) * (0.6 + Math.random());
       vel[i * 3] = -fx * b.speed * 0.18 + Math.cos(b.psi) * bok;
@@ -2115,6 +2022,7 @@ const Kurz = (() => {
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aAlfa.needsUpdate = true;
       geo.attributes.aRozm.needsUpdate = true;
+      geo.attributes.aGrunt.needsUpdate = true;
     }
   };
 })();
@@ -2158,18 +2066,15 @@ const Jupitery = (() => {
   return {
     dodaj(root, maszt, x0, z0) {
       const sp = new THREE.Sprite(matPos);
-      sp.position.set(x0, 27.4, z0); sp.scale.set(17, 13, 1);
+      sp.position.set(x0 * 0.985, 31, z0 * 0.985); sp.scale.set(17, 13, 1);
       sp.userData.osobno = true; root.add(sp); poswiaty.push(sp);
-      const sp2 = new THREE.Sprite(matPos);           // ostry rdzeń przy samej lampie
-      sp2.position.set(x0 * 0.985, 27.2, z0 * 0.985); sp2.scale.set(7, 5, 1);
-      sp2.userData.osobno = true; root.add(sp2); poswiaty.push(sp2);
       // stożek od głowicy masztu w stronę środka toru
-      const dl = Math.hypot(x0, z0) * 0.78, wys = 27;
+      const dl = Math.hypot(x0, z0) * 0.78, wys = 31;
       const l = Math.hypot(dl, wys);
       const geo = new THREE.CylinderGeometry(2.2, 26, l, 18, 1, true);
       geo.translate(0, -l / 2, 0);
       const st = new THREE.Mesh(geo, matSnop);
-      st.position.set(x0, 26.8, z0);
+      st.position.set(x0 * 0.985, 31, z0 * 0.985);
       st.lookAt(x0 * 0.22, 0, z0 * 0.22);
       st.rotateX(-Math.PI / 2);                      // oś walca (+Y) na kierunek patrzenia
       st.userData.osobno = true; st.renderOrder = 3;
@@ -2195,21 +2100,24 @@ function zbudujSwiat() {
   if (gotowyTor) {
     for (let i = swiat.children.length - 1; i >= 0; i--) {
       const o = swiat.children[i];
-      if (o === Roost.mesh || o === Kurz.mesh) continue;
+      if (o === Roost.mesh || o === Kurz.mesh || o === Swiatlo.Cienie.mesh) continue;
       swiat.remove(o);
       if (o.traverse) o.traverse(x => { if (x.geometry && x.geometry.dispose) x.geometry.dispose(); });
     }
     KAM_TV.length = 0;                       // kamery TV liczone są z geometrii toru
-    lampyMasztow.length = 0; Jupitery.wyczysc();
+    Jupitery.wyczysc();
   }
   G.torDoPrzebudowy = false; G.stadionDoPrzebudowy = false;
   gotowyTor = true;
-  meshTor = budujTor(); swiat.add(meshTor);
+  // Kolejność rysowania: najpierw to, co zasłania. Karta odrzuca wtedy zakryte
+  // piksele, zanim policzy dla nich oświetlenie.
+  meshTor = budujTor(); meshTor.renderOrder = 2; swiat.add(meshTor);
   budujStadion(swiat);
   grpTasma = budujTasme(swiat);
   dopasujMaterialy(swiat);
   if (swiat.children.indexOf(Roost.mesh) < 0) swiat.add(Roost.mesh);
   if (swiat.children.indexOf(Kurz.mesh) < 0) swiat.add(Kurz.mesh);
+  if (swiat.children.indexOf(Swiatlo.Cienie.mesh) < 0) swiat.add(Swiatlo.Cienie.mesh);
 }
 
 /* ---------- KAMERY ---------- */
@@ -2220,7 +2128,7 @@ function przygotujTV() {
   for (let i = 0; i < 6; i++) {
     const s = i / 6 * TRK.L + 20;
     const p = fromTrack(s, TRK.HW + 11);
-    KAM_TV.push(new THREE.Vector3(p.x, 7.5, p.z));
+    KAM_TV.push(new THREE.Vector3(p.x, 7.9 + surfaceY(s, TRK.HW), p.z));
   }
 }
 function ustawKamere(b, dt) {
@@ -2709,13 +2617,15 @@ const Flagi = {
       const st = TRK.L * Math.random();
       const k = 2 + Math.floor(Math.random() * 7);
       const q = fromTrack(st, TRK.HW + 4.6 + k * 1.55);
+      if (KAM_TV.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 6)) continue;
       this.dane.push({
-        x: q.x, y: 1.2 + k * 0.92 + 1.30, z: q.z,
+        x: q.x, y: yTrybun(st) + 1.2 + k * 0.92 + 1.55, z: q.z,
         obr: Math.atan2(-q.hx, -q.hz), faza: Math.random() * 6.28,
         tempo: 1.5 + Math.random() * 1.6
       });
-      kol.set(i % 2 ? kl.b1 : kl.b2); im.setColorAt(i, kol);
+      kol.setRGB(...kolorKlubu(i % 2 ? kl.b1 : kl.b2)); im.setColorAt(this.dane.length - 1, kol);
     }
+    im.count = this.dane.length;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.pom = new THREE.Object3D();
     this.mesh = im; root.add(im);
@@ -2758,9 +2668,9 @@ function aktualizujModele(dt) {
     // rozmyte koła: tarcza pojawia się od ok. 25 km/h
     const ostrosc = clamp((b.speed - 7) / 14, 0, 1);
     for (const t of u.rozmycie) { t.visible = ostrosc > 0.02; t.material.opacity = 0.75 * ostrosc; }
-    // plama cienia, gdy nie ma prawdziwych cieni; przesuwa się w stronę przechyłu
-    u.plama.visible = !Jakosc.p.cienie;
-    if (u.plama.visible) u.plama.position.x = -Math.sin(u.przechyl.rotation.z) * 0.55;
+    // zacienienie styku z torem; przesuwa się w stronę przechyłu
+    u.plama.visible = !Jakosc.p.prosteMaterialy;        // na niskim wystarczą cienie masztów
+    u.plama.position.x = -Math.sin(u.przechyl.rotation.z) * 0.55;
 
     // ziemia spod koła
     if (b.down <= 0 && b.dirtRate > 0.05 && b.speed > 4) {
@@ -3122,6 +3032,7 @@ function dokonczBieg() {
 let menuT = 0;
 function kameraMenu(dt) {
   Flagi.krok(G.t);   // flagi powiewają także na ekranach meczu
+  Kibice.krok(menuT * 18);
   menuT += dt * 0.055;
   const s = mod(menuT * TRK.L, TRK.L);
   const p = fromTrack(s, TRK.HW + 6);
@@ -3871,9 +3782,10 @@ function petla(teraz) {
   if (cel) {
     if (G.faza === 'prezentacja') {
       const a = G.tFazy * 0.55;
-      const c = fromTrack(TRK.START_S + 6, 0);
+      // przelot od strony murawy: pełny okrąg zahaczał o bandę i trybuny
+      const c = fromTrack(TRK.START_S + 6, 0), wz = Math.cos(a) * 16, wp = -(3.5 + 12 * Math.abs(Math.sin(a)));
       kam.up.set(0, 1, 0);
-      kam.position.set(c.x + Math.cos(a) * 16, 4.6 + Math.sin(a * 1.4) * 1.4, c.z + Math.sin(a) * 16);
+      kam.position.set(c.x + c.hx * wz - c.hz * wp, 4.2 + Math.sin(a * 1.4) * 1.2, c.z + c.hz * wz + c.hx * wp);
       kam.lookAt(c.x, 1.0, c.z);
       kam.fov = fovZPoziomego(74); kam.updateProjectionMatrix();
     } else ustawKamere(cel, dt);
@@ -3885,12 +3797,34 @@ function petla(teraz) {
   const P = Jakosc.p, tx = P.cienie ? (2 * P.cienZasieg / P.cienMapa) : 0.01;
   const cx = cel ? Math.round(cel.x / tx) * tx : 0, cz = cel ? Math.round(cel.z / tx) * tx : 0;
   slonce.target.position.set(cx, 0, cz);
-  slonce.position.set(cx + 46, 92, cz + 38);
+  // Kierunek od pierwszego masztu; nie niżej niż ok. 20°, żeby cień nie rozciągał
+  // się po całej mapie.
+  const m0 = Swiatlo.maszty[0];
+  if (m0) {
+    const dx = m0.lx - cx, dz = m0.lz - cz, d = Math.hypot(dx, dz) || 1, hh = Math.max(m0.ly, d * 0.37), k = 115 / Math.hypot(d, hh);
+    slonce.position.set(cx + dx * k, hh * k, cz + dz * k);
+  }
+  if (P.prosteMaterialy) Swiatlo.ustawSonde(sonda, 1, cx, cz);
+  cienieMotocykli(cx, cz);
+  Kibice.krok(G.t); telebimT -= dt;
+  if (telebimT <= 0) { telebimT = 0.8; rysujTelebim(G.faza === 'jazda' ? kolejnosc().map(b => ({ kol: b.kask, nazwa: b.name })) : []); }
   winieta(cel);
   rysuj();
 }
+let telebimT = 0;
+const _motory = [], _terenCienia = (x, z) => { const t = toTrack(x, z); return t.lat < -TRK.HW ? -0.02 : surfaceY(t.s, t.lat); };
+function cienieMotocykli(cx, cz) {
+  const P = Jakosc.p;
+  for (let i = 0; i < G.bikes.length; i++) {
+    const b = G.bikes[i], c = _motory[i] || (_motory[i] = {});
+    c.x = b.x; c.z = b.z; c.psi = b.psi; c.przechyl = b.model.userData.przechyl.rotation.z; c.lezy = b.down > 0;
+  }
+  _motory.length = G.bikes.length;
+  Swiatlo.Cienie.krok(_motory, _terenCienia, P.cienie ? { x: cx, z: cz, r: P.cienZasieg * 0.66 } : null);
+}
 function rysuj() {
-  Kurz.ustawSkale(renderer.domElement.height);
+  const px = renderer.domElement.height / (2 * Math.tan(kam.fov * Math.PI / 360));
+  Kurz.ustawSkale(px); Roost.ustawSkale(px);
   renderer.render(scena, kam);
 }
 // Przyciemnienie brzegów kadru narasta z prędkością — w CSS, więc nic nie kosztuje.

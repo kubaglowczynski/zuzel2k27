@@ -8,6 +8,8 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     podglad.html        podgląd modelu zawodnika z proceduralnym kevlarem
     js/gra.js           cały kod gry
     js/jakosc.js        poziomy grafiki i automatyczne dopasowanie do sprzętu
+    js/swiatlo.js       oświetlenie, odbicia, cienie masztów, tonacja obrazu
+    js/stadion.js       trybuny, bandy, dach, maszty, telebim, kibice, murawa
     js/kevlar.js        malowanie kombinezonu na atlasie modelu
     modele/             siatka zawodnika (glTF) i tekstury
 
@@ -116,11 +118,32 @@ licznik klatek, bieżący poziom i liczbę wywołań rysowania.
 | | Niska | Średnia | Wysoka |
 |---|---|---|---|
 | wygładzanie krawędzi | — | — | tak |
-| cienie | plama pod motocyklem | mapa 1024 | miękkie, mapa 2048, także zawodnika |
-| oświetlenie | uproszczone (Lambert), bez świateł punktowych | pełne | pełne |
+| światło masztów | złożone do sondy, liczone w wierzchołkach | 4 lampy na piksel, połysk | 4 lampy na piksel, połysk |
+| odbicia stadionu | na metalu | chrom, lakier, kaski, kevlar | chrom, lakier, kaski, kevlar |
+| cienie | 4 rzuty sylwetki od masztów | mapa 1024 + 3 rzuty sylwetki | miękkie, mapa 2048, także zawodnika + 3 rzuty |
 | zawodnik | z brył | model 3D | model 3D |
-| kibice | 1100 | 2200 | 3600 |
-| kurz za motocyklami, snopy światła, rozmyte koła | — | tak | tak |
+| kibice | 2400 | 5200 | 7600 |
+| siatka nad bandą, kurz, snopy światła, rozmyte koła | — | tak | tak |
+
+### Jak działa światło
+
+Gra zostaje przy Three.js r128 i **nie używa post-processingu**: każdy taki
+przebieg to ponowne malowanie całego ekranu, najdroższe właśnie na słabych
+kartach. Realizm siedzi w shaderach materiałów (`js/swiatlo.js`):
+
+- **maszty** — skrócony model odbić GGX zamiast pełnego z three.js: połysk
+  zależy od szorstkości, więc wilgotne i wyjeżdżone miejsca toru łapią blask
+  lamp, a luźna ziemia zostaje matowa;
+- **relief toru** — jedna próbka tekstury ziarna daje i barwę, i nachylenie;
+- **odbicia** — mapa sześcienna stadionu liczona raz przy budowie sceny, potem
+  jeden odczyt na piksel;
+- **wypiekanie** — trybuny, bandy, dach i maszty (`js/stadion.js`) mają światło
+  policzone raz i zapisane w wierzchołkach, razem z cieniem dachu;
+- **kibice** — duszki z atlasu narysowanych postaci: dwa trójkąty na osobę;
+- **tonacja** — krzywa filmowa i korekta barw wbudowane w shader materiału.
+
+Nazwy firm na bandach są zmyślone; listę `REKLAMY` w `js/stadion.js` można
+dowolnie zmienić.
 
 Co zostało zrobione pod kątem starych komputerów:
 
