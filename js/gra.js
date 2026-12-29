@@ -3000,7 +3000,7 @@ function aktualizujFaze(dt) {
     case 'prezentacja':
       if (G.tFazy > 2.6) {
         faza('podTasma');
-        G.tasmaCzas = 3 + Math.random() * 3;       // zielone światło pali się 3–6 s
+        G.tasmaCzas = 3 + Math.random() * 2;       // zielone światło pali się 3–5 s
         swiatla('zielone');
         G.podpStart = '';                 // od teraz prowadzą podpowiedzi startu
         Audio_.pyk(660, 0.18);
