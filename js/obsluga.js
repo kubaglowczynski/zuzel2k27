@@ -296,7 +296,7 @@ const Postac = (() => {
 
 /* ---------- LUDZIE NA STADIONIE ---------- */
 const Obsluga = (() => {
-  const PELNA = 9.8, KROTKA = 2.6;                          // długość prezentacji [s]
+  const PELNA = 12.8, KROTKA = 2.6;                          // długość prezentacji [s]
   const KASKI_PAN = ['#d81f1f', '#1f5fd6', '#f0f0ee', '#f2c500'], WLOSY = ['#5e4230', '#2e2420', '#eebd80', '#74452c'], BRWI = ['#7a5640', '#54443a', '#a88a62', '#8a5a40'];
   const ZWISA = [.27, .80, .06];                             // dłoń opuszczona luźno
   const STOI = { hx: 0, hy: -.012, hz: 0, hp: 0, hr: 0, ho: 0, kp: 0, kr: 0, ko: 0, gp: .02, go: 0, Lx: .245, Ly: .895, Lz: .04, Px: -.245, Py: .895, Pz: .04, lokL: .1, lokP: .1, pal: .6, nad: 0, uch: 0, tx: 0, ty: -3, tz: 0, tp: 0, to: 0, tr: 0, dx: -.12, dy: -1, dz: .22, fala: 0 };
@@ -438,7 +438,9 @@ const Obsluga = (() => {
   function naMiejsca() { if (!kier) return; panie.forEach((o, i) => usiadz(o, i)); const m = miejsceKier(); kier.stan(m, m.zewn, POZY.stoi); etap = 'poza'; }
 
   /* ---------- przebieg prezentacji i startu ---------- */
-  const ODJAZD = 2.7, PO_KOLEI = .85, TOCZY = 1.75, ZACZYNA = 3.6;
+  const ODJAZD = 2.7, PO_KOLEI = .5, TOCZY = 1.75, ZACZYNA = 3.0, PODEJSCIE = 2.8;     // [m] i [s]; PODEJSCIE: ostatnie metry pań do ich pól
+  // chwila, gdy pod taśmą stoi już ostatni zawodnik — dopiero wtedy panie schodzą
+  const wszyscyStoja = () => toczenie.length ? toczenie[toczenie.length - 1].t0 + TOCZY : 0;
   function nowyBieg(czyPelna) {
     toczenie = []; pelna = false; bieg = null; if (!grupa) return;
     if (G.tryb === 'trening') { naMiejsca(); return; }
@@ -455,11 +457,14 @@ const Obsluga = (() => {
     const m = naStarcie(-.62, 0); kier.stan(m, m.przod + Math.PI, POZY.stoi); etap = 'pod'; znak = 0;
     if (!czyPelna) return;
     Postac.tablice(KASKI_PAN.map(k => { const b = G.bikes.find(q => q.kask.toLowerCase() === k); return b && { numer: b.numerMeczowy, kol: k }; }));
-    // Pani stoi za taśmą na wprost pola swojego zawodnika, przodem do niego: tablica pokazuje,
-    // gdzie ma podjechać. Najdalsza schodzi pierwsza
-    // i siada najbliżej, dzięki czemu nie wpadają na siebie.
-    panie.forEach((o, i) => { const b = G.bikes.find(q => q.kask.toLowerCase() === KASKI_PAN[i]); if (!b) return;
-      const g = gate(b.obs.pole), p = naStarcie(1.35, g - .12); o.stan(p, p.przod + Math.PI, POZY.tablica); o.pole = b.obs.pole; o.wyszla = false; });
+    // Pole bierze się z koloru kasku, a nie na stałe: w meczu kolory zmieniają pola z biegu na bieg.
+    // Pani podchodzi na wprost pola swojego zawodnika, staje przodem do niego i podnosi tablicę.
+    // Krzesła idą od najdalszego pola, żeby panie nie wpadały na siebie; bez zawodnika — ostatnie.
+    const los = panie.map((o, i) => { const b = G.bikes.find(q => q.kask.toLowerCase() === KASKI_PAN[i]); o.pole = b ? b.obs.pole : -1; o.naTorze = !!b; o.wyszla = false; return o; }).sort((a, b) => b.pole - a.pole);
+    los.forEach((o, i) => { o.krzeslo = i; if (!o.naTorze) { usiadz(o, i); return; }
+      const lat = gate(o.pole) - .12, m = naStarcie(1.35, lat), stan = q => { q.kierCel = m.przod + Math.PI; q.cel = POZY.tablica; q.szybko = 4; };
+      if (G.tFazy > .5) { o.stan(m, m.przod + Math.PI, POZY.tablica); return; }          // ludzie wczytali się dopiero w trakcie prezentacji
+      const a = naStarcie(1.35, lat - PODEJSCIE); o.stan(a, a.zewn, POZY.niesie); o.v = 1.7; o.idz([m], 1.75, stan); });
   }
   function ustawToczenie(t) {
     for (const q of toczenie) {
@@ -508,10 +513,9 @@ const Obsluga = (() => {
     const t = G.tFazy, f = G.faza;
     if (f === 'prezentacja' && pelna) {
       ustawToczenie(t);
-      const naTorze = panie.filter(o => o.cel === POZY.tablica || o.wyszla).sort((a, b) => b.pole - a.pole);
-      naTorze.forEach((o, i) => { if (o.wyszla || t < 2.9 + i * .42) return;
-        o.wyszla = true; o.krzeslo = i; o.cel = POZY.niesie; const k = KRZESLO(i), a = naStarcie(1.55, -TRK.HW - 1.1), b = naStarcie(k.ds, k.lat + .40);
-        o.idz([a, b], 1.95 - i * .16, q => { q.kierCel = b.zewn; q.siadaj = .55; }); });
+      if (t > wszyscyStoja() + .15) for (const o of panie) { if (!o.naTorze || o.wyszla) continue;
+        const i = o.krzeslo, k = KRZESLO(i), a = naStarcie(1.55, -TRK.HW - 1.1), b = naStarcie(k.ds, k.lat + .40);
+        o.wyszla = true; o.cel = POZY.niesie; o.szybko = 5; o.idz([a, b], 2.05 - i * .13, q => { q.kierCel = b.zewn; q.siadaj = .55; }); }
     } else if (toczenie.length && f !== 'prezentacja') { ustawToczenie(99); toczenie = []; }
     if (!kier) return;
     for (const o of panie) if (o.siadaj > 0) { o.siadaj -= dt; if (o.siadaj <= 0) { o.cel = POZY.siedzi; o.siad = true; o.szybko = 4.5; } }
@@ -538,13 +542,14 @@ const Obsluga = (() => {
     if (ruch) { cienie.geometry.attributes.position.needsUpdate = true; cienie.geometry.attributes.aSila.needsUpdate = true; }
   }
 
-  /* ---------- kamera prezentacji: trzy ujęcia jak w transmisji ---------- */
+  /* ---------- kamera prezentacji: cztery ujęcia jak w transmisji ---------- */
   function kamera(k) {
     if (!pelna) return false;
     const t = G.tFazy; let a, c, f;
-    if (t < 3.7) { const u = smooth(clamp(t / 3.7, 0, 1)); a = [lerp(-9.8, -7.8, u), lerp(-2.6, 1.3, u), 2.45]; c = [1.35, lerp(-.3, .5, u), 1.3]; f = 62; }     // panie z tablicami, widziane zza zawodników
-    else if (t < 7.0) { const u = (t - 3.7) / 3.3; a = [lerp(3.6, 2.6, u), TRK.HW - .9, 1.65]; c = [-1.6, -1.2, .95]; f = 70; }                              // zaproszenie pod taśmę
-    else { const u = smooth(clamp((t - 7.0) / 2.8, 0, 1)); a = [lerp(-9.5, -8.2, u), lerp(-2.2, -.6, u), lerp(2.5, 2.1, u)]; c = [1.5, 0, 1.0]; f = 74; }      // zza pleców zawodników
+    if (t < 3.3) { const u = smooth(clamp(t / 3.3, 0, 1)); a = [lerp(-10.8, -9.7, u), lerp(-1.6, .2, u), 2.6]; c = [1.35, lerp(-.5, -.1, u), 1.25]; f = 67; }      // panie podchodzą, widok zza zawodników
+    else if (t < 6.5) { const u = (t - 3.3) / 3.2; a = [lerp(-5.2, -4.0, u), TRK.HW + 1.0, 2.9]; c = [.4, -1.3, .9]; f = 68; }                                // wzdłuż taśmy: zawodnicy podjeżdżają do pań
+    else if (t < 10) { const u = smooth(clamp((t - 6.5) / 3.5, 0, 1)); a = [lerp(7.4, 6.6, u), lerp(1.6, -2.2, u), 1.75]; c = [0, lerp(.4, -3.0, u), 1.1]; f = 66; }  // panie schodzą
+    else { const u = smooth(clamp((t - 10) / 2.6, 0, 1)); a = [lerp(-9.5, -8.2, u), lerp(-2.2, -.6, u), lerp(2.5, 2.1, u)]; c = [1.5, 0, 1.0]; f = 74; }       // zza pleców zawodników, znak kierownika
     const p = naStarcie(a[0], a[1]), q = naStarcie(c[0], c[1]); k.up.set(0, 1, 0); k.near = .28; k.position.set(p.x, a[2], p.z); k.lookAt(q.x, c[2], q.z); k.fov = fovZPoziomego(f); k.updateProjectionMatrix();
     return true;
   }

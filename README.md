@@ -94,14 +94,15 @@ CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowani
 
 ## Prezentacja i obsługa zawodów
 
-Każdy nowy bieg zaczyna prezentacja (ok. 10 s): panie z numerami zawodników
-stojące przodem do nich na wprost ich pól,
-kierownik startu zapraszający pod taśmę i zejście pań na krzesła na murawie.
-**Enter** albo przycisk na ekranie pomija ją, a powtórka biegu ma tylko krótką
-wersję. Gdy zawodnicy są ustawieni, kierownik rozkłada ręce na boki, opuszcza je
-i przechodzi za zawodników, a po starcie
-schodzi na murawę. Wirażowi podnoszą czerwone chorągiewki, gdy bieg zostaje
-przerwany. Kolejność i czasy zebrane są w `js/obsluga.js`.
+Każdy nowy bieg zaczyna prezentacja (ok. 13 s). Panie z numerami podchodzą na
+pola swoich zawodników (według koloru kasku, więc w meczu co bieg inaczej)
+i podnoszą tablice przodem do nich. Kierownik startu zaprasza zawodników pod
+taśmę, a gdy stoją już wszyscy, panie schodzą na krzesła na murawie. **Enter**
+albo przycisk na ekranie pomija prezentację, powtórka biegu ma tylko krótką
+wersję. Na koniec kierownik rozkłada ręce na boki na znak, że zawodnicy są
+ustawieni, przechodzi za nich, a po starcie schodzi na murawę. Wirażowi podnoszą
+czerwone chorągiewki, gdy bieg zostaje przerwany. Kolejność i czasy zebrane są
+w `js/obsluga.js`.
 
 Sylwetki są w `modele/ludzie.bin` (na niskiej grafice `ludzie-lekki.bin`),
 skóra, włosy i brwi w `modele/tekstury/ludzie-*.jpg`. Kombinezony, bluzy
