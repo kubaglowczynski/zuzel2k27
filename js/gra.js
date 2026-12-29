@@ -2131,6 +2131,41 @@ function przygotujTV() {
     KAM_TV.push(new THREE.Vector3(p.x, 7.9 + surfaceY(s, TRK.HW), p.z));
   }
 }
+/* Widok z kasku. Punktem zaczepienia jest środek kierownicy wzięty z macierzy
+   motocykla, więc zawiera już wszystko: przechył, uniesione koło i nachylenie
+   toru w łuku. Kamera odsuwa się od niego do tyłu i w górę wzdłuż WŁASNYCH osi —
+   dlatego kierownica zostaje w tym samym miejscu kadru, u dołu pośrodku,
+   niezależnie od tego, jak maszyna leży i w którą stronę się ślizga. */
+const POV = {
+  przod: { zaczep: new THREE.Vector3(0, 1.08, 0.52), tyl: 0.56, gora: 0.52, pochyl: 0.23 },
+  wstecz: { zaczep: new THREE.Vector3(0, 0.74, -0.62), tyl: 0.74, gora: 0.98, pochyl: 0.42 },
+  przechyl: 0.5         // jaką część przechyłu motocykla przejmuje horyzont
+};
+const _pz = new THREE.Vector3(), _pg = new THREE.Vector3(), _pk = new THREE.Vector3(), _pion = new THREE.Vector3(0, 1, 0);
+function kameraZKasku(b, odw) {
+  const U = odw > 0 ? POV.przod : POV.wstecz, mot = b.model.userData.mot;
+  mot.updateWorldMatrix(true, false);
+  _pz.copy(U.zaczep).applyMatrix4(mot.matrixWorld);
+  // w ślizgu wzrok idzie trochę w stronę jazdy, a nie tylko wzdłuż maszyny
+  const kat = b.psi + clamp(angWrap(kamStan.kurs - b.psi), -0.7, 0.7) * 0.35;
+  _pk.set(Math.sin(kat) * odw, 0, Math.cos(kat) * odw);
+  // góra kadru: między pionem świata a osią motocykla, prostopadle do wzroku;
+  // po upadku maszyna leży, więc zostajemy przy pionie
+  _pg.setFromMatrixColumn(mot.matrixWorld, 1).normalize();
+  _pg.lerp(_pion, b.down > 0 ? 1 : 1 - POV.przechyl).addScaledVector(_pk, -_pg.dot(_pk)).normalize();
+  const dal = b.down > 0 ? 1.9 : 1, pochyl = U.pochyl + (b.down > 0 ? 0.35 : 0);     // leżącą maszynę widać z góry
+  kamStan.poz.copy(_pz).addScaledVector(_pk, -U.tyl * dal).addScaledVector(_pg, U.gora * dal);
+  kamStan.cel.copy(kamStan.poz).addScaledVector(_pk, 14 * Math.cos(pochyl)).addScaledVector(_pg, -14 * Math.sin(pochyl));
+  kam.position.copy(kamStan.poz);
+  kam.up.copy(_pg);
+  kam.near = 0.10;                    // rękawice i kierownica są tuż przed obiektywem
+}
+// Kamera siedzi w głowie zawodnika, więc jego kask musi zniknąć z obrazu.
+function schowajKask(b, tak) {
+  const u = b.model.userData, z = u.mot.userData.zaw3d;
+  // przy modelu 3D zawodnik z brył jest ukryty na stałe — jego kasku nie ruszamy
+  if (z) { if (z.K.Head) z.K.Head.scale.setScalar(tak ? 0.001 : 1); } else u.cz.glowa.visible = !tak;
+}
 function ustawKamere(b, dt) {
   przygotujTV();
   const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
@@ -2147,19 +2182,14 @@ function ustawKamere(b, dt) {
     kamStan.cel.set(b.x + kx * 7 * odw, 1.05, b.z + kz * 7 * odw);
     kam.position.lerp(kamStan.poz, Math.min(1, dt * 7.5));
   } else if (G.kamera === 1) {    // kask
-    const px = Math.cos(b.psi), pz = -Math.sin(b.psi);
-    const rl = b.roll * 0.5;
-    kamStan.poz.set(b.x - fx * 0.05 + px * rl * 0.6, 1.42 - Math.abs(rl) * 0.16, b.z - fz * 0.05 + pz * rl * 0.6);
-    kamStan.cel.set(b.x + (fx * 0.72 + kx * 0.28) * 14 * odw, 1.05, b.z + (fz * 0.72 + kz * 0.28) * 14 * odw);
-    kam.position.copy(kamStan.poz);
-    kam.up.set(Math.cos(b.psi) * -Math.sin(b.roll * 0.55), Math.cos(b.roll * 0.55), Math.sin(b.psi) * Math.sin(b.roll * 0.55));
+    kameraZKasku(b, odw);
   } else {                        // realizacja TV
     let best = KAM_TV[0], bd = 1e9;
     for (const c of KAM_TV) { const d = (c.x - b.x) ** 2 + (c.z - b.z) ** 2; if (d < bd) { bd = d; best = c; } }
     kam.position.lerp(best, Math.min(1, dt * 2.6));
     kamStan.cel.set(b.x, 0.9, b.z);
   }
-  if (G.kamera !== 1) kam.up.set(0, 1, 0);
+  if (G.kamera !== 1) { kam.up.set(0, 1, 0); kam.near = 0.28; }
   // Drgania kamery: płynny szum, rosnący z prędkością i ślizgiem. Dodawany do
   // punktu, na który patrzymy, a nie do pozycji — inaczej wygładzanie pozycji
   // kumulowałoby go w powolne pływanie.
@@ -2177,7 +2207,7 @@ function ustawKamere(b, dt) {
   kamStan.przechyl = (kamStan.przechyl || 0) +
     ((G.kamera === 0 && b.down <= 0 ? b.roll * 0.15 : 0) - (kamStan.przechyl || 0)) * Math.min(1, dt * 3.5);
   if (G.kamera === 0) kam.rotateZ(-kamStan.przechyl * odw);
-  const fov = fovZPoziomego(G.kamera === 1 ? 104 : 92 + clamp(b.speed - 18, 0, 14) * 0.75);
+  const fov = fovZPoziomego(G.kamera === 1 ? 100 : 92 + clamp(b.speed - 18, 0, 14) * 0.75);
   kam.fov += (fov - kam.fov) * Math.min(1, dt * 3);
   kam.updateProjectionMatrix();
 }
@@ -3778,7 +3808,10 @@ function petla(teraz) {
     if (malujT <= 0) { malujT = Jakosc.p.torCo; malujTor(); }
     Audio_.aktualizuj();
   }
-  const cel = G.gracz && G.gracz.down <= 0 ? G.gracz : (kolejnosc()[0] || G.gracz);
+  // po upadku pokazujemy prowadzącego, ale widok z kasku zawsze zostaje na własnym motocyklu
+  const cel = G.gracz && (G.gracz.down <= 0 || G.kamera === 1) ? G.gracz : (kolejnosc()[0] || G.gracz);
+  const zKasku = G.kamera === 1 && G.faza !== 'prezentacja';
+  for (const b of G.bikes) schowajKask(b, zKasku && b === cel);
   if (cel) {
     if (G.faza === 'prezentacja') {
       const a = G.tFazy * 0.55;
