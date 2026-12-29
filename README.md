@@ -11,6 +11,7 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/swiatlo.js       oświetlenie, odbicia, cienie masztów, tonacja obrazu
     js/stadion.js       trybuny, bandy, dach, maszty, telebim, kibice, murawa
     js/animacja.js      ruch zawodnika i motocykla: pozy, bezwładność, praca kół
+    js/ai.js            rywale: technika jazdy i taktyka
     js/kevlar.js        malowanie kombinezonu na atlasie modelu
     modele/             siatka zawodnika (glTF) i tekstury
 
@@ -136,6 +137,30 @@ pliku to liczby, które można śmiało zmieniać.
 
 To wyłącznie obraz: fizyka, czasy i zachowanie rywali się nie zmieniają.
 W łuku motocykl jest rysowany do 0,34 rad bardziej bokiem, niż liczy fizyka.
+
+### Jak jeżdżą rywale
+
+`js/ai.js` ma dwie warstwy:
+
+- **technika** (50 razy na sekundę) prowadzi motocykl po wybranej ścieżce:
+  pilnuje kierunku, kąta ślizgu i prędkości, a na wejściu w łuk wytraca jej
+  nadmiar, rzucając maszynę bokiem;
+- **taktyka** (10 razy na sekundę) porównuje kilka linii od krawężnika po bandę:
+  gdzie jest przyczepność, kto blokuje, za kim leci struga ziemi, kto siedzi na
+  kole. Stąd ataki po małej i po dużej, przymykanie ścieżki i jazda parą w meczu.
+
+Spod taśmy każdy trzyma swoje pole aż do pierwszego łuku. Co któryś łuk zdarza
+się błąd, z rzadka upadek (ok. 2% przejazdów). Wszystkie liczby są w stałej `AI`
+na początku pliku; najprostsze pokrętła to `tempo` (szybkość rywali), `nawyk`
+(jak mocno trzymają się ulubionej ścieżki) i `bledy`. Ten sam kod liczy biegi
+symulowane w meczu.
+
+### Nawierzchnia
+
+Barwy pochodzą z nagrania prawdziwego toru: szarobrązowy łupek, ciemniejszy tam,
+gdzie leży luźny materiał, a popielaty na twardej, wyjeżdżonej ścieżce. Do tego
+rysy po oponach, suchy pas przy białym krawężniku i linie sypane wapnem.
+Maluje to `malujTor` w `js/gra.js`, a ziarno i kamyki dokłada shader.
 
 ### Jak działa światło
 

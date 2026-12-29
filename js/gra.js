@@ -385,136 +385,7 @@ class Bike {
   }
 }
 
-/* --------------------------------------------------------------------------
-   AI — linia jazdy, dozowanie gazu, walka o pozycję
-   -------------------------------------------------------------------------- */
-function lineTarget(s, style) {
-  const p = trackPos(s);
-  const apex = -4.6 + 6.6 * style;
-  const entry = 2.0 + 2.2 * style;
-  const exit = 0.4 + 3.0 * style;
-  let base;
-  if (p.k > 0) {
-    const t = p.phase;
-    if (t < 0.45) base = lerp(entry, apex, smooth(t / 0.45));
-    else base = lerp(apex, exit, smooth((t - 0.45) / 0.55));
-  } else {
-    const d = mod(s, TRK.L);
-    let q;
-    if (d < TRK.SEG1) q = d / TRK.SEG1;
-    else q = (d - TRK.SEG2) / (TRK.SEG3 - TRK.SEG2);
-    base = lerp(exit, entry, smooth(clamp(q * 1.35 - 0.05, 0, 1)));
-  }
-  return clamp(base, -TRK.HW + 1.25, TRK.HW - 2.2);
-}
-
-// odległość do początku najbliższego łuku (0 gdy już w łuku)
-function distToTurn(s) {
-  s = mod(s, TRK.L);
-  if (s < TRK.SEG1) return TRK.SEG1 - s;
-  if (s >= TRK.SEG2 && s < TRK.SEG3) return TRK.SEG3 - s;
-  return 0;
-}
-
-const AI_DEC = 3.4;   // opóźnienie osiągalne ślizgiem [m/s^2] – żużlowiec nie ma hamulców
-
-function aiControl(bk, all, surf, t, cfg) {
-  const inp = { throttle: 0, steer: 0, clutch: false };
-  if (bk.down > 0) return inp;
-  const tr = toTrack(bk.x, bk.z);
-  const v = Math.max(bk.speed, 0.6);
-  const pNow = trackPos(tr.s);
-  const inTurn = pNow.k > 0;
-  const dTurn = distToTurn(tr.s);
-
-  // --- wybór ścieżki: styl + odczyt toru (kożuch przy bandzie vs wypolerowany dołek)
-  const gIn = surf.grip(tr.s + 30, -3.8), gOut = surf.grip(tr.s + 30, 4.2);
-  // Bez tego wszyscy przyklejają się do jednej ścieżki i bieg wygląda jak
-  // przejazd pociągu. Każdy zawodnik dostaje własną fazę i tempo błądzenia,
-  // więc szuka miejsca po całej szerokości toru zamiast trzymać jeden ślad.
-  if (bk.fazaLinii === undefined) {
-    bk.fazaLinii = (bk.id * 2.399 + 0.7) % 6.283;
-    bk.tempoLinii = 0.20 + ((bk.id * 37) % 11) * 0.018;
-    bk.szumLinii = 0;
-  }
-  bk.szumLinii = bk.szumLinii * 0.991 + (Math.random() - 0.5) * 0.012;
-  const bladzenie = Math.sin(t * bk.tempoLinii + bk.fazaLinii) * 0.135 + bk.szumLinii;
-  const style = clamp(bk.style + bladzenie + (gOut - gIn) * 2.1 * bk.adapt, 0.02, 0.98);
-  const look = clamp(6.5 + v * 0.52, 8, 21);
-  let latT = lineTarget(tr.s + look, style);
-
-  // --- ruch na torze: szukanie luki
-  let ahead = null, aheadD = 99;
-  for (const o of all) {
-    if (o === bk || o.down > 0) continue;
-    const d = o.total - bk.total;
-    if (d > 0.4 && d < 14 && d < aheadD) { aheadD = d; ahead = o; }
-    if (d < 0 && d > -5.5 && Math.abs(o.lat - tr.lat) < 1.9)
-      latT = clamp(latT + Math.sign(tr.lat - o.lat || 1) * 1.5, -TRK.HW + 1.0, TRK.HW - 1.0);
-  }
-  if (ahead && Math.abs(ahead.lat - latT) < 2.4) {
-    const roomIn = ahead.lat - (-TRK.HW + 1.2), roomOut = (TRK.HW - 1.2) - ahead.lat;
-    const goOut = roomOut > roomIn ? 1 : -1;
-    const attack = clamp(bk.aggro * (1 - aheadD / 14), 0, 1) * 0.75;
-    latT = lerp(latT, clamp(ahead.lat + goOut * 2.9, -TRK.HW + 1.2, TRK.HW - 1.2), attack);
-  }
-
-  // --- linia zmieniana płynnie, nie skokowo
-  const dtA = cfg.dt || 1 / 60;
-  if (bk.latSm === undefined) bk.latSm = latT;
-  bk.latSm += clamp(latT - bk.latSm, -7 * dtA, 7 * dtA);
-  latT = bk.latSm;
-
-  // --- regulator śledzenia toru: krzywizna linii + błąd kursu + błąd poprzeczny
-  const pRef = trackPos(tr.s);
-  const spB = Math.sin(bk.psi), cpB = Math.cos(bk.psi);
-  const vxB = bk.u * spB + bk.w * cpB, vzB = bk.u * cpB - bk.w * spB;
-  const course = (v > 1.5) ? Math.atan2(vxB, vzB) : bk.psi;
-  const psiErr = angWrap(course - Math.atan2(pRef.hx, pRef.hz));   // < 0 = znosi na zewnątrz
-  const eLat = tr.lat - latT;                                      // > 0 = jedzie za szeroko
-  const kPath = pRef.k > 0 ? 1 / Math.max(TRK.R + latT, 12) : 0;
-  let rDes = clamp(v * kPath - 1.55 * psiErr + clamp(eLat, -6, 6) * 2.4 / Math.max(v, 9), -1.9, 1.9);
-
-  // --- model odwrotny opony przedniej:
-  //     alfa_f = beta + a*r/u - delta   =>   delta = beta + a*r/u - alfa_zadane
-  const beta = bk.slipAng;
-  const err = rDes - bk.r;
-  bk.aiI = clamp((bk.aiI || 0) + err * dtA * 1.4, -0.24, 0.24);
-  if (Math.abs(err) < 0.03) bk.aiI *= Math.pow(0.7, dtA * 60);
-  const alphaCmd = -clamp(1.05 * err + bk.aiI, -0.32, 0.32);
-  const steerRad = clamp(beta + P.a * bk.r / Math.max(v, 5) - alphaCmd, -P.dMax, P.dMax);
-  bk.aiSteer = lerp(bk.aiSteer === undefined ? steerRad : bk.aiSteer, steerRad, clamp(dtA * 18, 0, 1));
-  inp.steer = clamp(bk.aiSteer, -P.dMax, P.dMax) / P.dMax;
-
-  // --- prędkość dopuszczalna z wyprzedzeniem
-  let vLim = 31.6;
-  for (let d = 4; d <= 80; d += 4) {
-    const pp = trackPos(tr.s + d);
-    if (pp.k <= 0) continue;
-    const la = lineTarget(tr.s + d, style);
-    const g = surf.grip(tr.s + d, la);
-    const vc = Math.sqrt(P.mu * g * 9.81 * (TRK.R + la)) * 0.885 * cfg.pace * bk.skill;
-    vLim = Math.min(vLim, Math.sqrt(vc * vc + 2 * AI_DEC * d));
-  }
-
-  if (tr.lat > TRK.HW - 2.4) vLim -= (tr.lat - (TRK.HW - 2.4)) * 2.2;
-  let thr = clamp((vLim - v) * 0.34 + 0.12, 0, 1);
-  const pitchIn = (!inTurn && dTurn < 24 && v > 22) ? 1 : 0;
-  if (pitchIn) thr = Math.min(thr, 0.05);
-  // w łuku gaz utrzymuje ślizg — ale nigdy ponad limit prędkości linii
-  const sl = Math.abs(beta);
-  if (inTurn && v < vLim - 0.4) {
-    const bTarget = 0.30 + 0.16 * pNow.phase;
-    thr = Math.max(thr, clamp(0.34 + (bTarget - sl) * 1.4, 0, 1));
-  }
-  if (sl > 0.62) thr *= clamp(1 - (sl - 0.62) * 3.0, 0.05, 1);
-  if (bk.contact > 0.3) thr *= 0.80;
-  if (tr.lat > TRK.HW - 1.1) thr *= 0.55;
-  thr *= 1 + 0.05 * Math.sin(t * 2.7 + bk.id * 2) * (1.2 - bk.skill);
-  inp.throttle = clamp(thr, 0, 1);
-  bk.rideWeight = clamp(inTurn ? -0.15 + 0.5 * pNow.phase : 0.85 - bk.spin * 1.2, -1, 1);
-  return inp;
-}
+// Rywale (aiControl) mają własny plik: js/ai.js
 
 /* ======================= ZAWODNICY ======================= */
 // Kolory kasków wg pozycji startowych: 1 czerwony, 2 niebieski, 3 biały, 4 żółty
@@ -949,16 +820,17 @@ const cSlady = plotno(TXW, TXH), xSlady = cSlady.getContext('2d');
 // płótna i rozciągamy z wygładzaniem: zamiast 4224 prostokątów jedno drawImage,
 // a przejścia między komórkami są miękkie, bez schodków.
 const cKom = plotno(NS, NL), xKom = cKom.getContext('2d'), imKom = xKom.createImageData(NS, NL);
-// Ślady równiarki rysowane raz — przy odświeżaniu tylko nakładane z kryciem.
+// Ślady bron i szyny: drobne, równe rysy wzdłuż toru. Rysowane raz — przy
+// odświeżaniu tylko nakładane z kryciem.
 const cRowniarka = plotno(TXW, TXH);
 (function () {
   const x = cRowniarka.getContext('2d');
-  for (let i = 0; i < 320; i++) {
-    x.fillStyle = i % 2 ? '#000' : '#fff';
-    x.fillRect(i / 320 * TXW, 0, TXW / 640, TXH);
+  for (let y = 0; y < TXH; y++) {
+    x.fillStyle = (y + (Math.random() * 2 | 0)) % 3 ? '#cfc6ba' : '#1c1511';
+    x.globalAlpha = 0.25 + Math.random() * 0.75; x.fillRect(0, y, TXW, 1);
   }
 })();
-// Bruzdy wzdłuż toru i plamy po polewaczce: malowane raz, nakładane przy każdym
+// Rysunek nawierzchni i plamy po polewaczce: malowane raz, nakładane przy każdym
 // odświeżeniu. W shaderze byłyby to dwa dodatkowe odczyty na każdy piksel toru.
 const cBruzdy = plotno(TXW, TXH);
 const wilgoc = new Float32Array(NS * NL);
@@ -974,13 +846,70 @@ const wilgoc = new Float32Array(NS * NL);
     }
     wilgoc[i * NL + j] = w;
   }
-  for (let i = 0; i < TXH * 14; i++) {
-    const y = Math.random() * TXH, dl = TXW * (0.02 + Math.random() * 0.12), px = Math.random() * TXW, j = Math.random();
-    x.fillStyle = j > 0.5 ? `rgba(255,226,196,${0.02 + (j - 0.5) * 0.13})` : `rgba(22,10,4,${0.03 + j * 0.18})`;
-    const gr = 0.5 + Math.random() * TXH / 110;
-    x.fillRect(px, y, dl, gr); if (px + dl > TXW) x.fillRect(px - TXW, y, dl, gr);
+  // x: wzdłuż toru, y: od krawężnika do bandy. Rysujemy z zawinięciem na linii szwu.
+  const mx = TXW / 349, my = TXH / 14;                       // texele na metr
+  const zawin = (od, dl, f) => { f(); if (od + dl > TXW) { x.save(); x.translate(-TXW, 0); f(); x.restore(); } };
+  // Luźny materiał wyrzucony spod kół: ciemne łachy, coraz gęstsze ku bandzie.
+  for (let i = 0; i < 1500; i++) {
+    const q = Math.pow(Math.random(), 0.45), px = Math.random() * TXW, py = q * TXH;
+    const rx = (0.5 + Math.random() * 3.2) * mx, ry = (0.10 + Math.random() * 0.42) * my;
+    x.fillStyle = `rgba(38,29,22,${(0.03 + 0.10 * Math.random()) * (0.35 + q)})`;
+    zawin(px, rx, () => { x.beginPath(); x.ellipse(px, py, rx, ry, 0, 0, TAU); x.fill(); });
+  }
+  // Przeschnięte, jaśniejsze płaty na jeżdżonej połowie.
+  for (let i = 0; i < 420; i++) {
+    const px = Math.random() * TXW, py = Math.pow(Math.random(), 1.5) * TXH * 0.8;
+    const rx = (1 + Math.random() * 6) * mx, ry = (0.08 + Math.random() * 0.35) * my;
+    x.fillStyle = `rgba(196,188,174,${0.02 + Math.random() * 0.055})`;
+    zawin(px, rx, () => { x.beginPath(); x.ellipse(px, py, rx, ry, 0, 0, TAU); x.fill(); });
+  }
+  // Rysy po oponach: cienkie łuki schodzące z szerokiej do krawężnika i z powrotem.
+  // Tył w ślizgu zostawia parę: ciemne wgłębienie i jasny, usypany brzeg.
+  x.lineCap = 'round';
+  for (let i = 0; i < 330; i++) {
+    const dl = (5 + Math.random() * 26) * mx, px = Math.random() * TXW, py = Math.random() * TXH;
+    const dy = (Math.random() - 0.5) * 5.5 * my, wyg = (Math.random() - 0.3) * 2.2 * my, sila = Math.pow(Math.random(), 2);
+    const luk = (o) => { x.beginPath(); x.moveTo(px, py + o); x.quadraticCurveTo(px + dl * 0.5, py + dy * 0.5 - wyg + o, px + dl, py + dy + o); x.stroke(); };
+    zawin(px, dl, () => {
+      x.lineWidth = Math.max(0.7, (0.03 + 0.06 * Math.random()) * my);
+      x.strokeStyle = `rgba(30,23,18,${0.07 + 0.20 * sila})`; luk(0);
+      x.strokeStyle = `rgba(206,198,184,${0.04 + 0.16 * sila})`; luk(Math.max(1, 0.07 * my));
+    });
+  }
+  // Suchy, wybielony pas przy samym krawężniku — tam nikt nie jeździ.
+  for (let px = 0; px < TXW; px++) {
+    const sz = (0.35 + 0.22 * Math.sin(px * TAU * 9 / TXW) * Math.sin(px * TAU * 23 / TXW) + 0.12 * Math.random()) * my;
+    x.fillStyle = 'rgba(190,188,176,.34)'; x.fillRect(px, 0, 1, sz);
+    x.fillStyle = 'rgba(190,188,176,.16)'; x.fillRect(px, sz, 1, sz * 0.7);
   }
 })();
+// Wapno: linia startu i przedłużenia pól. Sypane z wózka, więc ma poszarpany
+// brzeg, prześwity i drobiny rozniesione kołami. Malowane przy zmianie toru.
+const cWapno = plotno(TXW, TXH);
+let wapnoDla = '';
+function malujWapno() {
+  const klucz = TRK.L.toFixed(1) + '/' + TRK.HW;
+  if (klucz === wapnoDla) return;
+  wapnoDla = klucz;
+  const x = cWapno.getContext('2d'), mx = TXW / TRK.L, my = TXH / (2 * TRK.HW), us = TRK.START_S / TRK.L * TXW;
+  x.clearRect(0, 0, TXW, TXH);
+  const sz = Math.max(1.5, 0.30 * mx);
+  for (let y = 0; y < TXH; y++) {
+    x.fillStyle = `rgba(236,234,226,${0.62 + Math.random() * 0.36})`;
+    x.fillRect(us - sz / 2 + (Math.random() - 0.5) * 0.35, y, sz, 1);
+  }
+  for (let g = 0; g < 3; g++) {                             // linie między polami
+    const v = ((gate(g) + gate(g + 1)) / 2 + TRK.HW) * my, dl = 5.5 * mx;
+    for (let u = 0; u < dl; u++) {
+      x.fillStyle = `rgba(236,234,226,${(0.30 + Math.random() * 0.35) * (1 - 0.6 * u / dl)})`;
+      x.fillRect(us - u, v - 0.05 * my, 1, Math.max(1, 0.10 * my));
+    }
+  }
+  for (let i = 0; i < 260; i++) {
+    x.fillStyle = `rgba(236,234,226,${0.05 + Math.random() * 0.16})`;
+    x.fillRect(us + (Math.pow(Math.random(), 2) * 5 - 0.6) * mx, Math.random() * TXH, 1, 1);
+  }
+}
 const texTor = new THREE.CanvasTexture(cTor);
 texTor.wrapS = THREE.RepeatWrapping; texTor.anisotropy = Math.min(Jakosc.p0.aniz, renderer.capabilities.getMaxAnisotropy());
 texTor.encoding = THREE.sRGBEncoding;
@@ -1006,7 +935,7 @@ const texZiarno = (() => {
   const N = 256, c = plotno(N, N), x = c.getContext('2d'), im = x.createImageData(N, N), d = im.data;
   // szum wartości w kilku skalach, zawinięty, żeby kafel nie miał szwów
   const siatka = (k) => { const a = new Float32Array(k * k); for (let i = 0; i < a.length; i++) a[i] = Math.random(); return a; };
-  const warstwy = [[8, 0.30], [32, 0.32], [128, 0.38]].map(([k, w]) => ({ k, w, a: siatka(k) }));
+  const warstwy = [[8, 0.13], [32, 0.24], [128, 0.63]].map(([k, w]) => ({ k, w, a: siatka(k) }));
   for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
     let v = 0;
     for (const L of warstwy) {
@@ -1015,15 +944,21 @@ const texZiarno = (() => {
       const g = (i, j) => A[((j + k) % k) * k + ((i + k) % k)];
       v += L.w * lerp(lerp(g(x0, y0), g(x0 + 1, y0), tx), lerp(g(x0, y0 + 1), g(x0 + 1, y0 + 1), tx), ty);
     }
-    const i = (y * N + xx) * 4, w = 128 + (v - 0.5) * 120;
+    const i = (y * N + xx) * 4, w = 122 + (v - 0.5) * 128;
     d[i] = d[i + 1] = d[i + 2] = w; d[i + 3] = 255;
   }
   x.putImageData(im, 0, 0);
-  // grudki i kamyki: jasne ziarenka z ciemnym cieniem pod spodem
-  for (let i = 0; i < 900; i++) {
-    const px = Math.random() * N, py = Math.random() * N, r = 0.6 + Math.random() * 1.6;
-    x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.arc(px + 0.6, py + 0.8, r, 0, TAU); x.fill();
-    x.fillStyle = `rgba(255,255,255,${0.10 + Math.random() * 0.22})`; x.beginPath(); x.arc(px, py, r * 0.8, 0, TAU); x.fill();
+  // Łupek: okruchy i kamyki z cieniem pod spodem, a na wierzchu rzadkie, prawie
+  // białe ziarna — to po nich z bliska poznaje się nawierzchnię żużlową.
+  for (let i = 0; i < 2300; i++) {
+    const px = Math.random() * N, py = Math.random() * N, r = 0.5 + Math.pow(Math.random(), 3) * 1.9, jas = Math.random() < 0.6;
+    x.fillStyle = 'rgba(0,0,0,.30)'; x.beginPath(); x.arc(px + 0.6, py + 0.8, r, 0, TAU); x.fill();
+    x.fillStyle = jas ? `rgba(255,255,255,${0.08 + Math.random() * 0.20})` : `rgba(20,20,20,${0.12 + Math.random() * 0.25})`;
+    x.beginPath(); x.arc(px, py, r * 0.8, 0, TAU); x.fill();
+  }
+  for (let i = 0; i < 150; i++) {
+    x.fillStyle = `rgba(255,255,255,${0.45 + Math.random() * 0.5})`;
+    x.beginPath(); x.arc(Math.random() * N, Math.random() * N, 0.45 + Math.random() * 0.65, 0, TAU); x.fill();
   }
   // R: jasność ziarna, G i B: nachylenie (pochodna wysokości) — shader dostaje
   // barwę i relief jednym odczytem tekstury.
@@ -1040,13 +975,14 @@ const texZiarno = (() => {
   return t;
 })();
 
-// Każdy obiekt ma inną ziemię: jedne tory są rudsze i cieplejsze, inne schodzą
-// w szary łupek. Odcień wyliczam z identyfikatora klubu, więc jest stały.
+// Każdy obiekt ma trochę inny łupek: jeden cieplejszy, drugi bardziej popielaty.
+// Odcień wyliczam z identyfikatora klubu, więc jest stały.
 function odcienGospodarza() {
   const k = G.klubGosp;
   if (!k) return { r: 0, g: 0, b: 0 };
   let h = 0; for (let i = 0; i < k.id.length; i++) h = (h * 31 + k.id.charCodeAt(i)) & 0xffff;
-  return { r: -14 + (h % 30), g: -9 + ((h >> 4) % 17), b: -11 + ((h >> 8) % 20) };
+  const jasn = -9 + (h % 19), cieplo = -5 + ((h >> 5) % 13);
+  return { r: jasn + cieplo, g: jasn + cieplo * 0.2, b: jasn - cieplo * 0.8 };
 }
 function malujTor() {
   const S = G.surf; if (!S) return;
@@ -1055,13 +991,14 @@ function malujTor() {
   for (let i = 0; i < NS; i++) for (let j = 0; j < NL; j++) {
     const k = i * NL + j, o = (j * NS + i) * 4;
     const d = Math.min(S.dirt[k], 1), p = S.polish[k], r = S.rut[k];
-    // luźna ziemia jest cieplejsza i jaśniejsza, wyjeżdżony dołek schodzi w zimny grafit.
-    // Wzmocnione: bez tego różnica między stanami toru ginęła na ekranie.
-    let R = 118 + 82 * d, Gc = 76 + 56 * d, B = 52 + 38 * d;
-    R = lerp(R, 56, p); Gc = lerp(Gc, 53, p); B = lerp(B, 56, p);
-    R -= 12 * r; Gc -= 9 * r; B -= 6 * r;
+    // Barwy z nagrania prawdziwego toru: szarobrązowy łupek. Luźny materiał jest
+    // ciemniejszy i cieplejszy (wilgotny od spodu), a wyjeżdżona ścieżka twarda,
+    // wyschnięta i popielata. Różnica ma być czytelna, bo mówi, gdzie jest przyczepność.
+    let R = 158 - 40 * d, Gc = 143 - 43 * d, B = 129 - 46 * d;
+    R = lerp(R, 172, p); Gc = lerp(Gc, 164, p); B = lerp(B, 154, p);
+    const kol = 1 - 0.13 * r; R *= kol; Gc *= kol; B *= kol;
     // świeżo polane miejsca są ciemniejsze i mają połysk
-    const mk = wilgoc[k], c = 1 - 0.27 * mk; R *= c; Gc *= c; B *= c;
+    const mk = wilgoc[k], c = 1 - 0.20 * mk; R *= c; Gc *= c; B *= c;
     d8[o] = R + od.r; d8[o + 1] = Gc + od.g; d8[o + 2] = B + od.b; d8[o + 3] = 255;
     // szorstkość (kanał G czyta three.js): luźna ziemia matowa, ubity dołek gładszy
     szorstDane[o] = szorstDane[o + 1] = szorstDane[o + 2] = clamp(248 - 92 * p + 8 * d - 82 * mk, 0, 255); szorstDane[o + 3] = 255;
@@ -1077,21 +1014,12 @@ function malujTor() {
   for (let k = 0; k < S.polish.length; k++) zuzycie += S.polish[k];
   zuzycie = clamp(zuzycie / S.polish.length * 2.6, 0, 1);
   if (zuzycie < 0.92) {
-    xTor.globalAlpha = 0.17 * (1 - zuzycie);
+    xTor.globalAlpha = 0.15 * (1 - zuzycie);
     xTor.drawImage(cRowniarka, 0, 0);
     xTor.globalAlpha = 1;
   }
   xTor.drawImage(cBruzdy, 0, 0);
-  // biała linia przy krawężniku + linia startu/mety + numery pól
-  const kx = TXW / 1536, ky = TXH / 192;          // grubości linii jak przy dawnym płótnie
-  xTor.fillStyle = 'rgba(232,228,218,.62)'; xTor.fillRect(0, 0, TXW, Math.max(2, 3 * ky));
-  const us = TRK.START_S / TRK.L * TXW;
-  xTor.fillStyle = 'rgba(240,238,230,.80)'; xTor.fillRect(us - 3 * kx, 0, Math.max(3, 6 * kx), TXH);
-  xTor.fillStyle = 'rgba(240,238,230,.34)';
-  for (let g = 0; g < 4; g++) {
-    const v = (gate(g) + TRK.HW) / (2 * TRK.HW) * TXH;   // rozstaw pól zależy od szerokości toru
-    xTor.fillRect(us - 26 * kx, v - 1.5 * ky, 22 * kx, Math.max(2, 3 * ky));
-  }
+  malujWapno(); xTor.drawImage(cWapno, 0, 0);
   xTor.drawImage(cSlady, 0, 0);
   texTor.needsUpdate = true;
 }
@@ -1108,7 +1036,7 @@ function sladMotocykla(b) {
     const v = clamp((t.lat + TRK.HW) / (2 * TRK.HW), 0, 1) * TXH;
     const pu = b[kluczU];
     if (pu !== undefined && Math.abs(u - pu) < TXW * 0.5) {
-      xSlady.strokeStyle = `rgba(26,20,16,${krycie})`;
+      xSlady.strokeStyle = `rgba(34,26,20,${krycie})`;
       xSlady.lineWidth = szer;
       xSlady.lineCap = 'round';
       xSlady.beginPath(); xSlady.moveTo(pu, b[kluczV]); xSlady.lineTo(u, v); xSlady.stroke();
@@ -1158,7 +1086,7 @@ function budujTor() {
       .replace('#include <common>', '#include <common>\nuniform sampler2D mapaZiarna; varying vec2 vSwiat;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 zd = texture2D(mapaZiarna, vSwiat).rgb;
-        diffuseColor.rgb *= vec3(0.70, 0.71, 0.76) * (0.40 + 1.20 * zd.r);`);
+        diffuseColor.rgb *= vec3(1.02, 0.97, 0.92) * (0.13 + 0.95 * zd.r);`);
   };
   m.onBeforeCompile = (sh) => {
     wierz(sh);
@@ -1166,7 +1094,7 @@ function budujTor() {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + (0.5 - zd.r) * 0.35, 0.40, 1.0);`)
       .replace('#include <normal_fragment_maps>', `
-        vec2 stok = (zd.gb - 0.502) * 1.3;
+        vec2 stok = (zd.gb - 0.502) * 0.95;
         normal = normalize(normal + (viewMatrix * vec4(stok.x, 0.0, stok.y, 0.0)).xyz);`);
   };
   m.userData.shaderLambert = (sh) => {
@@ -1896,7 +1824,7 @@ const Roost = (() => {
         vel[i * 3 + 2] = -fz * wyrzut - lz * bok * 1.6 + (Math.random() - .5) * 1.6;
         zyc[i] = 0.55 + Math.random() * 0.75;
         const j = 0.5 + Math.random() * 0.6;
-        col[i * 3] = 0.42 * j; col[i * 3 + 1] = 0.22 * j; col[i * 3 + 2] = 0.13 * j;
+        col[i * 3] = 0.27 * j; col[i * 3 + 1] = 0.20 * j; col[i * 3 + 2] = 0.145 * j;
       }
     },
     kurz(x0, y0, z0) {
@@ -1904,7 +1832,7 @@ const Roost = (() => {
       pos[i * 3] = x0 + (Math.random() - .5) * 2.2; pos[i * 3 + 1] = y0 + Math.random() * 1.2;
       pos[i * 3 + 2] = z0 + (Math.random() - .5) * 2.2;
       vel[i * 3] = (Math.random() - .5) * 0.7; vel[i * 3 + 1] = 0.3 + Math.random() * 0.5; vel[i * 3 + 2] = (Math.random() - .5) * 0.7;
-      gr0[i] = 0; zyc[i] = 1.4 + Math.random(); col[i * 3] = 0.26; col[i * 3 + 1] = 0.20; col[i * 3 + 2] = 0.16;
+      gr0[i] = 0; zyc[i] = 1.4 + Math.random(); col[i * 3] = 0.25; col[i * 3 + 1] = 0.215; col[i * 3 + 2] = 0.18;
     },
     krok(dt) {
       for (let i = 0; i < N; i++) {
@@ -1953,7 +1881,7 @@ const Kurz = (() => {
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       mapa: { value: new THREE.CanvasTexture(c) },
-      barwa: { value: new THREE.Color(0xa58669) },
+      barwa: { value: new THREE.Color(0xa0907d) },
       skala: { value: 400 }
     }]),
     vertexShader: `

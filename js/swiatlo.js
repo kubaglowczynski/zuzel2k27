@@ -28,7 +28,7 @@ const Swiatlo = (() => {
   // same, inaczej tor i banda miałyby inną jasność w tym samym miejscu.
   const LAMPA = { r: 1.00, g: 0.965, b: 0.90, moc: 1.12, zasieg: 235 };
   const NIEBO = [0.135, 0.165, 0.225];      // światło rozproszone z góry: chłodny zmierzch
-  const ZIEMIA = [0.150, 0.088, 0.055];     // odbite od rudej nawierzchni
+  const ZIEMIA = [0.122, 0.102, 0.083];     // odbite od szarobrązowej nawierzchni
 
   /* ---------- podmiana fragmentów shaderów three.js r128 ---------- */
   // Zanik światła bez pow(): reflektory są wycelowane tak, żeby tor był

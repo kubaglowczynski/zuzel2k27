@@ -108,11 +108,11 @@ const texReklam = () => texStad('reklamy', () => {
     x.fillText(napis, kom * 0.52, wys * 0.52);
     // brud: ziemia nachlapana spod kół zbiera się u dołu
     const g = x.createLinearGradient(0, wys * 0.35, 0, wys);
-    g.addColorStop(0, 'rgba(96,56,34,0)'); g.addColorStop(1, 'rgba(96,56,34,.62)');
+    g.addColorStop(0, 'rgba(92,76,62,0)'); g.addColorStop(1, 'rgba(92,76,62,.60)');
     x.fillStyle = g; x.fillRect(0, 0, kom, wys);
     for (let k = 0; k < 70; k++) {
       const q = Math.pow(Math.random(), 0.5);
-      x.fillStyle = `rgba(74,42,26,${0.25 + Math.random() * 0.4})`;
+      x.fillStyle = `rgba(66,52,41,${0.25 + Math.random() * 0.4})`;
       x.beginPath(); x.arc(Math.random() * kom, q * wys, 0.6 + Math.random() * wys * 0.022, 0, 7); x.fill();
     }
     x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, 0, 2, wys); x.fillRect(kom - 2, 0, 2, wys);
@@ -443,7 +443,7 @@ function budujMurawe() {
         trawa = mix(trawa, trawa * vec3(1.55, 1.16, 0.95), smoothstep(0.52, 0.72, kepy) * 0.55);
         // pas przy krawężniku jest zasypany ziemią spod kół
         float pyl = smoothstep(2.6, 0.0, vMiejsce.z + (kepy - 0.5) * 3.0) * 0.72;
-        diffuseColor.rgb = mix(trawa, vec3(0.205, 0.105, 0.060) * (0.5 + zd.r), pyl);`)
+        diffuseColor.rgb = mix(trawa, vec3(0.175, 0.142, 0.112) * (0.5 + zd.r), pyl);`)
       // cień rzuca tylko jeden z czterech masztów
       .replace('getShadowMask()', 'mix(0.70, 1.0, getShadowMask())');
   };
@@ -464,10 +464,10 @@ function budujStadion(root) {
   const beton = new Wypiek(), gladkie = new Wypiek(), krzesla = new Wypiek(), rekl = new Wypiek();
   const BET = linKolor('#8f8d88'), BIEL = [0.72, 0.71, 0.68], STAL = linKolor('#8b939b');
 
-  // --- krawężnik: czerwono-białe odcinki po 1,5 m ---
+  // --- krawężnik: biała, betonowa opaska z odlewów po 1,5 m, każdy trochę inaczej zabrudzony ---
   const ileK = Math.round((TRK.LEN_INNER) / 1.5 / 2) * 2;
   for (let i = 0; i < ileK; i++) {
-    const s0 = i / ileK * L, s1 = (i + 1) / ileK * L, bar = i % 2 ? linKolor('#c2281e') : linKolor('#e9e6dc');
+    const s0 = i / ileK * L, s1 = (i + 1) / ileK * L, bar = linKolor(['#e4e2da', '#d9d6cc', '#e8e6df', '#d3cfc4'][(i * 7 + (i >> 2)) % 4]);
     const o = { barwa: bar, krokP: 9, krokL: 9, plasko: true };
     wstegaWyp(gladkie, s0, s1, -HW - 0.42, 0.13, -HW - 0.04, 0.13, 1, o);
     wstegaWyp(gladkie, s0, s1, -HW - 0.42, 0.0, -HW - 0.42, 0.13, 1, Object.assign({ ao0: 0.5 }, o));
