@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nowy żużlowiec: test modelu</title>
+<!--CZCIONKI-->
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<!--/CZCIONKI-->
+<style>
+  :root{--tlo:#0c1017;--pan:rgba(14,19,27,.88);--kr:#263244;--tx:#dbe3ec;--ci:#8b9aab;--ak:#3f86ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--tlo);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  canvas{display:block;touch-action:none}
+  h1{font:700 21px/1.1 "Barlow Condensed",system-ui,sans-serif;margin:0;letter-spacing:.01em}
+  #tyt{position:fixed;left:16px;top:14px;pointer-events:none;text-shadow:0 1px 8px #000}
+  #tyt p{margin:3px 0 0;color:var(--ci);font-size:12.5px}
+  button{font:600 13px/1 system-ui,sans-serif;color:var(--tx);background:#18212e;border:1px solid var(--kr);border-radius:7px;padding:0 11px;height:36px;cursor:pointer;white-space:nowrap}
+  button:hover{background:#202c3d}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--ak);outline-offset:1px}
+  button[aria-pressed=true]{background:#1d4fa8;border-color:#3f86ff;color:#fff}
+  #dol{position:fixed;left:0;right:0;bottom:0;padding:9px 12px calc(10px + env(safe-area-inset-bottom));background:var(--pan);border-top:1px solid var(--kr);display:grid;gap:7px}
+  .rzad{display:flex;gap:6px;overflow-x:auto;align-items:center;scrollbar-width:none}
+  .rzad::-webkit-scrollbar{display:none}
+  .rzad>span{color:var(--ci);font-size:12px;min-width:62px;flex:none}
+  .kol{width:36px;padding:0;flex:none}
+  .kol i{display:block;width:18px;height:18px;border-radius:50%;margin:auto;border:1px solid rgba(255,255,255,.35)}
+  #uw{position:fixed;right:12px;top:12px;width:322px;max-width:calc(100vw - 24px);background:var(--pan);border:1px solid var(--kr);border-radius:10px;padding:10px 12px;max-height:calc(100vh - 210px);overflow:auto}
+  #uw header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  #uw p{margin:8px 0 0;color:var(--ci);font-size:12.5px}
+  #uw ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+  #uw li{display:grid;grid-template-columns:22px 1fr 30px;gap:6px;align-items:center}
+  #uw li b{grid-column:2/4;font-size:12.5px}
+  #uw li .nr,.pin{width:22px;height:22px;border-radius:50%;background:#ffb020;color:#14181f;font:700 12px/22px system-ui;text-align:center}
+  #uw li .nr{grid-row:1/3;align-self:start}
+  #uw input,#uw textarea{width:100%;background:#0f1620;border:1px solid var(--kr);color:var(--tx);border-radius:6px;padding:8px;font:inherit;font-size:16px}
+  #uw li button{padding:0;width:30px;height:34px}
+  #uw textarea{margin-top:8px;height:96px;font-size:13px}
+  .pin{position:fixed;left:0;top:0;margin:-11px 0 0 -11px;pointer-events:none;box-shadow:0 1px 6px #000}
+  #lad{position:fixed;inset:0;display:grid;place-items:center;background:var(--tlo);color:var(--ci);z-index:9;text-align:center;padding:20px}
+  @media (max-width:640px){#tyt p{max-width:52vw}#uw{width:auto;left:auto}#uw:not(.otw){background:none;border:0;padding:0}.rzad>span{min-width:46px}h1{font-size:18px}}
+</style>
+</head>
+<body>
+<div id="lad">Buduję motocykl i zawodnika…</div>
+<div id="tyt"><h1>Nowy żużlowiec: test</h1><p id="opis"></p></div>
+<section id="uw" aria-label="Uwagi do modelu">
+  <header><button id="tryb" aria-pressed="false">Zaznacz, co jest nie tak</button><button id="kopiuj" hidden>Kopiuj uwagi</button></header>
+  <p id="pod" hidden>Kliknij część na modelu i dopisz uwagę. Potem skopiuj listę i wklej mi ją na czacie.</p>
+  <ol id="lista"></ol><textarea id="tekst" readonly hidden aria-label="Uwagi do skopiowania"></textarea>
+</section>
+<div id="dol">
+  <div class="rzad" id="rRuch"><span>Animacja</span></div>
+  <div class="rzad" id="rWid"><span>Widok</span></div>
+  <div class="rzad" id="rInne"><span>Barwy</span></div>
+</div>
+<!--SKRYPTY-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<!--/SKRYPTY-->
+<script>
+/* Otoczenie, którego w grze dostarcza js/gra.js: prosty tor bez zakrętów. */
+const TAU = Math.PI * 2, clamp = (v, a, b) => v > a ? (v < b ? v : b) : a, lerp = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
+function angWrap(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+let KRZYW = 0;
+const trackPos = s => ({ hx: Math.sin(KRZYW * s), hz: Math.cos(KRZYW * s) }), surfaceY = () => 0;
+const G = { faza: 'jazda', t: 0, bikes: [], surf: null };
+const ZASOBY = { glb: 'modele/zuzlowiec.glb', faldy: 'modele/tekstury/faldy.jpg' };
+</script>
+<!--GRA-->
+<script src="js/kevlar.js"></script>
+<script src="js/zawodnik3d.js"></script>
+<script src="js/animacja.js"></script>
+<script src="js/motocykl.js"></script>
+<script src="js/zuzlowiec.js"></script>
+<!--/GRA-->
+<script>
+const el = i => document.getElementById(i);
+Animacja.ustawKotwy(Motocykl.KOTWY);
+const telefon = matchMedia('(pointer:coarse)').matches, ROZ = telefon ? 1024 : 2048;
+const rend = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+rend.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); rend.outputEncoding = THREE.sRGBEncoding;
+rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = 0.92;
+rend.shadowMap.enabled = true; rend.shadowMap.type = THREE.PCFSoftShadowMap; document.body.prepend(rend.domElement);
+const scena = new THREE.Scene(), kam = new THREE.PerspectiveCamera(30, 1, .05, 80);
+scena.background = new THREE.Color(0x0e131b);
+const ster = new THREE.OrbitControls(kam, rend.domElement); ster.enableDamping = true; ster.minDistance = .5; ster.maxDistance = 9; ster.maxPolarAngle = 1.62; ster.enablePan = true;
+
+/* światło studyjne: duże miękkie lampy odbijają się w lakierze i chromie */
+(() => {
+  const s = new THREE.Scene(), lampa = (x, y, z, w, h, k, m) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k).multiplyScalar(m), side: 2 })); q.position.set(x, y, z); q.lookAt(0, .6, 0); s.add(q); };
+  s.add(new THREE.Mesh(new THREE.BoxGeometry(16, 9, 16), new THREE.MeshBasicMaterial({ color: 0x0b0f16, side: 1 })));
+  const d = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshBasicMaterial({ color: 0x2a2019 })); d.rotation.x = -Math.PI / 2; d.position.y = -1.2; s.add(d);
+  lampa(0, 4.2, 0, 5, 2.2, 0xffffff, 6); lampa(-5, 2.6, 4, 2.4, 3.4, 0xfff1de, 7); lampa(5.5, 2, 2.5, 1.6, 4, 0xdce9ff, 5); lampa(3, 2.6, -6, 5, 1.4, 0xbcd4ff, 6); lampa(-5, 1.4, -4, 1, 3.4, 0xbcd4ff, 4);
+  const p = new THREE.PMREMGenerator(rend); scena.environment = p.fromScene(s, .03).texture; p.dispose();
+})();
+const glowne = new THREE.DirectionalLight(0xfff2e0, 1.7); glowne.position.set(-3.2, 5.2, 4.2); glowne.castShadow = true; glowne.shadow.mapSize.set(2048, 2048);
+Object.assign(glowne.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 14 }); glowne.shadow.bias = -.0004; glowne.shadow.normalBias = .012; glowne.shadow.radius = 3; scena.add(glowne);
+const kontra = new THREE.DirectionalLight(0xa9c8ff, 1.5); kontra.position.set(3.5, 2.6, -4.5); scena.add(kontra);
+
+/* nawierzchnia; brzeg rozpływa się w tle (osobna mapa, bo tekstura toru się przesuwa) */
+function zanik(m, t) { m.onBeforeCompile = s => { s.uniforms.zan = { value: t }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZ = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vZ; uniform sampler2D zan;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a = texture2D(zan, vZ).r;'); }; }
+const tor = (() => {
+  const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), L = Malowanie.los(5); x.fillStyle = '#5a4636'; x.fillRect(0, 0, n, n);
+  for (let i = 0; i < 26000; i++) { const r = .5 + L() * L() * 3.2, j = L(); x.fillStyle = j < .5 ? `rgba(38,28,20,${.35 * L()})` : `rgba(${150 + L() * 40 | 0},${120 + L() * 30 | 0},${92 + L() * 26 | 0},${.45 * L()})`; const a = L() * n, b = L() * n; for (const dx of [0, -n]) x.fillRect(a + (a + r > n ? dx : 0), b, r, r); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = 1000; t.repeat.set(13, 13); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+  const a = document.createElement('canvas'); a.width = a.height = 256; const y = a.getContext('2d'), q = y.createRadialGradient(128, 128, 0, 128, 128, 128); q.addColorStop(0, '#fff'); q.addColorStop(.14, '#d8d8d8'); q.addColorStop(.45, '#2a2a2a'); q.addColorStop(.7, '#050505'); q.addColorStop(1, '#000'); y.fillStyle = q; y.fillRect(0, 0, 256, 256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshStandardMaterial({ map: t, color: 0x6e5c4b, transparent: true, depthWrite: false, bumpMap: t, bumpScale: .012, roughness: .97 })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; m.renderOrder = -1; scena.add(m); m.material.envMapIntensity = .4; zanik(m.material, new THREE.CanvasTexture(a)); return m;
+})();
+/* sypki żużel spod tylnego koła */
+const pyl = (() => {
+  const N = 520, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3).fill(-9), v = new Float32Array(N * 3), t = new Float32Array(N); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), q = x.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(.5, 'rgba(255,255,255,.8)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, 32, 32);
+  const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const x2 = c2.getContext('2d'), L2 = Malowanie.los(3); for (let k = 0; k < 60; k++) { const a = L2() * 6.28, d = L2() * 34, rr = 10 + L2() * 22, X = 64 + d * Math.cos(a), Y = 64 + d * Math.sin(a), g2 = x2.createRadialGradient(X, Y, 0, X, Y, rr); g2.addColorStop(0, 'rgba(255,255,255,.13)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = g2; x2.fillRect(0, 0, 128, 128); } const mgla = new THREE.CanvasTexture(c2);
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), color: 0x9a6f4a, size: .026, transparent: true, depthWrite: false, opacity: .9 })); m.frustumCulled = false; scena.add(m); let i = 0, res = 0;
+  const M = 46, ob = Array.from({ length: M }, () => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: mgla, color: 0x6f4f35, transparent: true, depthWrite: false, opacity: 0 })); q.t = 9; scena.add(q); return q; }); let oi = 0, or = 0;
+  return { krok(dt, ile, bok) { res += ile * dt; while (res > 1) { res--; const k = i * 3; p[k] = tylSw.x + (Math.random() - .5) * .06; p[k + 1] = .04; p[k + 2] = tylSw.z - .12; v[k] = -bok * (1 + Math.random() * 2.6) + (Math.random() - .5); v[k + 1] = .5 + Math.random() * 2.6; v[k + 2] = -2.5 - Math.random() * 4; t[i] = 1; i = (i + 1) % N; }
+    for (let j = 0; j < N; j++) if (t[j] > 0) { const k = j * 3; v[k + 1] -= 7 * dt; for (let a = 0; a < 3; a++) p[k + a] += v[k + a] * dt; if (p[k + 1] < .005) { t[j] = 0; p[k + 1] = -9; } } g.attributes.position.needsUpdate = true;
+    or += ile * dt * .07; while (or > 1) { or--; const q = ob[oi = (oi + 1) % M]; q.t = 0; q.position.set(tylSw.x, .10, tylSw.z - .25); q.v = [-bok * (.5 + Math.random()) + (Math.random() - .5) * .4, .15 + Math.random() * .5, -1.4 - Math.random() * 1.6]; q.material.rotation = Math.random() * 6; }
+    for (const q of ob) { q.t += dt; q.visible = q.t < 1.3; if (!q.visible) continue; for (let a = 0; a < 3; a++) q.position.setComponent(a, q.position.getComponent(a) + q.v[a] * dt); q.scale.setScalar(.35 + q.t * 1.1); q.material.opacity = .20 * Math.min(1, q.t * 6) * (1 - q.t / 1.3); } } };
+})();
+const tylSw = new THREE.Vector3();
+
+/* ---------- barwy: cztery pola startowe ---------- */
+const BARWY = [
+  { n: 'niebieski', akcent: '#1450c8', lamowka: '#d3202b', kask: '#1450d2', numer: 7, nazwisko: 'SOWA' },
+  { n: 'czerwony', akcent: '#c3161f', lamowka: '#f2c230', kask: '#cf1a20', numer: 1, nazwisko: 'RYDZ' },
+  { n: 'biały', akcent: '#e4e5e3', lamowka: '#d3202b', kask: '#f0f0ec', numer: 3, nazwisko: 'WILGA' },
+  { n: 'żółty', akcent: '#e8b400', lamowka: '#2f7a3b', kask: '#f2c400', numer: 12, nazwisko: 'ROSA' }];
+let maszyna = null, zaw = null, b = null, u = null; const korzen = new THREE.Group(), przechyl = new THREE.Group(); korzen.add(przechyl); scena.add(korzen);
+function zbuduj(i) {
+  if (maszyna) { przechyl.remove(maszyna.grupa); przechyl.traverse(() => 0); [maszyna.grupa, zaw.klon].forEach(q => q.traverse(m => { if (m.isMesh) { m.material.map && m.material.map.dispose(); m.material.dispose(); m.name !== 'zawodnik' && m.geometry.dispose(); } })); }
+  const o = Malowanie.barwy(Object.assign({ R: ROZ, ziarno: i + 1 }, BARWY[i]));
+  maszyna = Motocykl.zbuduj(o); przechyl.add(maszyna.grupa); zaw = Zuzlowiec.stworz(maszyna.grupa, o);
+  przechyl.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+  u = { mot: maszyna.grupa, przod: maszyna.przod, przodK: maszyna.przodK, tyl: maszyna.tyl, przechyl, przodKy: maszyna.przodK.position.y, przodKz: maszyna.przodK.position.z };
+  korzen.userData = u; b.model = korzen; siatkaWl(el('bSiatka') && el('bSiatka').ariaPressed === 'true');
+}
+
+/* ---------- animacje: stan maszyny taki, jaki podaje fizyka gry ---------- */
+const swiezy = () => ({ id: 0, s: 0, lat: -1, psi: 0, speed: 0, roll: 0, steer: 0, slipAng: 0, thr: 0, down: 0, finished: false, finishT: 1, wheelie: 0, kolo: 0, trzyma: false, stoi: false, ruszylT: -99, zryw: 1, fxPrev: 1300, gracz: false, rideWeight: 0, katKola: 0, katBuks: 0 });
+const fala = (t, f) => .5 + .5 * Math.sin(t * f), do_ = (k, v, t, dt) => { b[k] += (v - b[k]) * Math.min(1, dt * t); };
+const RUCH = {
+  luk: ['Ślizg w łuku', (t, dt) => { do_('speed', 21, 3, dt); do_('roll', -.92 - .05 * Math.sin(t * 1.3), 4, dt); do_('slipAng', -.34 - .05 * Math.sin(t * .9), 4, dt); do_('thr', .85, 5, dt); KRZYW = .028; }],
+  prosta: ['Prosta', (t, dt) => { do_('speed', 27, 3, dt); do_('roll', .05 * Math.sin(t * .8), 4, dt); do_('slipAng', 0, 5, dt); do_('thr', 1, 5, dt); KRZYW = 0; }],
+  start: ['Taśma i start', (t, dt) => { const c = t % 7.5; KRZYW = 0; do_('roll', 0, 8, dt); do_('slipAng', 0, 8, dt);
+    if (c < 3.6) { if (b.ruszylT !== undefined) { b.ruszylT = undefined; b.anim && (b.anim.swiezy = true); } b.speed = 0; b.trzyma = b.stoi = true; G.faza = 'podTasma'; do_('thr', .35 + .5 * Math.pow(fala(t, 6), 3), 12, dt); }
+    else { if (b.ruszylT === undefined) b.ruszylT = G.t; b.trzyma = b.stoi = false; G.faza = 'jazda'; b.speed = Math.min(24, (c - 3.6) * 8.5); do_('thr', 1, 9, dt); } }],
+  kolo: ['Jazda na kole', (t, dt) => { const c = t % 6; do_('speed', 24, 3, dt); do_('roll', 0, 5, dt); do_('slipAng', 0, 5, dt); do_('thr', 1, 5, dt); KRZYW = 0; do_('kolo', c < 4 ? .58 + .03 * Math.sin(t * 3) : 0, c < 4 ? 4 : 7, dt); if (b.kolo < .02) b.kolo = 0; }],
+  okr: ['Prosta → łuk → prosta', (t, dt) => { const c = t % 11, luk = c > 2.6 && c < 8.2, wej = c > 2.6 && c < 3.5; do_('speed', luk ? 20 : 27, 1.6, dt); do_('roll', luk ? -.9 : 0, luk ? 3.2 : 3, dt); do_('slipAng', luk ? -.36 : 0, 3, dt); do_('thr', wej ? 0 : luk ? .8 : 1, 6, dt); KRZYW = c > 1.8 && c < 7.6 ? .028 : 0; }],
+  meta: ['Radość na mecie', (t, dt) => { b.finished = true; do_('speed', 14, 3, dt); do_('roll', .03 * Math.sin(t), 4, dt); do_('slipAng', 0, 5, dt); do_('thr', .2, 5, dt); KRZYW = 0; }],
+  stoi: ['Postój', (t, dt) => { G.faza = 'start'; b.speed = 0; do_('roll', 0, 6, dt); do_('slipAng', 0, 6, dt); do_('thr', 0, 5, dt); KRZYW = 0; }]
+};
+const WIDOKI = { wzor: ['Jak na obrazku', [-.62, .55, 3.7], [.24, .60, .05]], przod: ['Przód', [0, .95, 5], [0, .78, 0]], prawy: ['Prawy bok', [-5, .95, .1], [0, .74, .05]], lewy: ['Lewy bok', [5, .95, .1], [0, .74, .05]], tyl: ['Tył', [.35, 1.15, -5], [0, .78, 0]], gora: ['Góra', [0, 5.2, -.6], [0, .6, .02]],
+  kask: ['Kask', [-.75, 1.62, 1.75], 'glowa'], silnik: ['Silnik', [-1.65, .62, .75], [-.05, .42, -.02]], gra: ['Jak w grze', [0, 2.1, -5.4], [0, .8, .6]] };
+let ruch = 'luk', widok = 'wzor', tR = 0, tempo = 1, celeb = null; const doK = new THREE.Vector3(), doC = new THREE.Vector3();
+function ustawRuch(k) { ruch = k; tR = 0; const n = swiezy(); n.anim = b && b.anim; n.model = korzen; if (b) for (const q of ['speed', 'roll', 'slipAng', 'thr', 'katKola']) n[q] = b[q]; b = n; G.bikes = [b]; G.faza = 'jazda'; zaznacz('rRuch', k); if (widok !== 'silnik') celeb = celeb || 2; }
+function ustawWidok(k) { widok = k; celeb = 1; zaznacz('rWid', k); }
+function zaznacz(r, k) { el(r).querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q.dataset.k === k)); }
+const przyc = (r, k, t, f) => { const q = document.createElement('button'); q.textContent = t; q.dataset.k = k; q.onclick = () => f(k, q); el(r).append(q); return q; };
+for (const k in RUCH) przyc('rRuch', k, RUCH[k][0], ustawRuch);
+for (const k in WIDOKI) przyc('rWid', k, WIDOKI[k][0], ustawWidok);
+BARWY.forEach((c, i) => { const q = przyc('rInne', 'b' + i, '', () => { zbuduj(i); zaznacz2(i); }); q.className = 'kol'; q.title = q.ariaLabel = c.n; q.innerHTML = `<i style="background:${c.kask}"></i>`; });
+const zaznacz2 = i => el('rInne').querySelectorAll('.kol').forEach((q, j) => q.setAttribute('aria-pressed', i === j));
+const przel = (id, t, f) => { const q = przyc('rInne', id, t, () => { const w = q.getAttribute('aria-pressed') !== 'true'; q.setAttribute('aria-pressed', w); f(w); }); q.id = id; q.setAttribute('aria-pressed', false); return q; };
+let obrot = false, pauza = false; przel('bPauza', 'Zatrzymaj', w => pauza = w); przel('bWolno', 'Zwolnione tempo', w => tempo = w ? .25 : 1); przel('bObrot', 'Obracaj', w => obrot = w);
+const siatkaWl = w => przechyl.traverse(m => { if (m.isMesh) m.material.wireframe = !!w; }); przel('bSiatka', 'Siatka', siatkaWl);
+
+/* ---------- uwagi: kliknięta część dostaje numer i pole na opis ---------- */
+const uwagi = []; let trybU = false; const promien = new THREE.Raycaster();
+const KOSCI = { Hips: 'biodra', Spine: 'tułów', Neck: 'kołnierz', Head: 'głowa', Shoulder: 'bark', ForeArm: 'przedramię', Arm: 'ramię', Hand: 'rękawica', UpLeg: 'udo', Leg: 'łydka i but', Foot: 'but', Toe: 'but' };
+el('tryb').onclick = () => { trybU = !trybU; el('tryb').setAttribute('aria-pressed', trybU); el('pod').hidden = !trybU && !uwagi.length; el('uw').classList.toggle('otw', trybU || uwagi.length > 0); };
+let dolP = null; rend.domElement.addEventListener('pointerdown', e => dolP = [e.clientX, e.clientY]);
+rend.domElement.addEventListener('pointerup', e => {
+  if (!trybU || !dolP || Math.hypot(e.clientX - dolP[0], e.clientY - dolP[1]) > 6) return;
+  promien.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / wysok() * 2), kam); const t = promien.intersectObject(przechyl, true)[0]; if (!t) return;
+  let nazwa = 'kask', nosnik = t.object;
+  if (t.object.isSkinnedMesh) { const gi = t.object.geometry.attributes, w = [0, 1, 2, 3].map(i => gi.skinWeight.array[t.face.a * 4 + i]), n = w.indexOf(Math.max(...w)); nosnik = t.object.skeleton.bones[gi.skinIndex.array[t.face.a * 4 + n]]; const kn = bezPrzedrostka(nosnik.name); nazwa = (kn.startsWith('Left') ? 'lewa strona: ' : kn.startsWith('Right') ? 'prawa strona: ' : '') + (KOSCI[Object.keys(KOSCI).find(q => kn.includes(q))] || 'zawodnik'); }
+  else if (t.object.userData.czesci && t.object.userData.czesci.length) nazwa = t.object.userData.czesci.filter(q => q[0] <= t.faceIndex * 3).pop()[1];
+  const p = document.createElement('div'); p.className = 'pin'; document.body.append(p);
+  uwagi.push({ nazwa, nosnik, l: nosnik.worldToLocal(t.point.clone()), p, txt: '', ruch: RUCH[ruch][0] }); lista(true);
+});
+function lista(nowa) {
+  el('lista').innerHTML = ''; uwagi.forEach((q, i) => { q.p.textContent = i + 1; const li = document.createElement('li'); li.innerHTML = `<span class="nr">${i + 1}</span><b></b><input aria-label="Uwaga ${i + 1}" placeholder="co poprawić?"><button aria-label="Usuń uwagę ${i + 1}">×</button>`; li.querySelector('b').textContent = q.nazwa; const w = li.querySelector('input'); w.value = q.txt; w.oninput = () => q.txt = w.value; li.querySelector('button').onclick = () => { q.p.remove(); uwagi.splice(i, 1); lista(); }; el('lista').append(li); if (nowa && i === uwagi.length - 1) w.focus(); });
+  el('kopiuj').hidden = !uwagi.length; el('tekst').hidden = true;
+}
+el('kopiuj').onclick = async () => { const t = 'Uwagi do modelu:\n' + uwagi.map((q, i) => `${i + 1}. ${q.nazwa} (${q.ruch}): ${q.txt || '—'}`).join('\n'); const p = el('tekst'); try { await navigator.clipboard.writeText(t); el('kopiuj').textContent = 'Skopiowane'; } catch (e) { p.hidden = false; p.value = t; p.select(); el('kopiuj').textContent = 'Zaznaczone, skopiuj'; } setTimeout(() => el('kopiuj').textContent = 'Kopiuj uwagi', 2500); };
+
+/* ---------- pętla ---------- */
+let ZAPAS = 1; const wysok = () => innerHeight; const _gl = new THREE.Vector3();
+function rozmiar() { rend.setSize(innerWidth, innerHeight); kam.aspect = innerWidth / innerHeight; const d = el('dol').offsetHeight; ZAPAS = innerHeight / Math.max(120, innerHeight - d); kam.setViewOffset(innerWidth, innerHeight, 0, d * .5, innerWidth, innerHeight); kam.updateProjectionMatrix(); if (!celeb) celeb = 1; }
+addEventListener('resize', rozmiar);
+function kadr() { const [, p, c] = WIDOKI[widok]; const q = c === 'glowa' ? (zaw.K.Head.getWorldPosition(_gl), [_gl.x, _gl.y + .09, _gl.z + .02]) : c; doC.set(...q); const sr = ['wzor', 'przod', 'tyl', 'gora', 'gra'].includes(widok); if (sr) { zaw.K.Head.getWorldPosition(_gl); doC.x = p[0] < 0 && widok === 'wzor' ? _gl.x * .42 : _gl.x * .5; } const nw = widok === 'wzor' && ruch !== 'luk' && ruch !== 'okr' ? 1.35 : 1; if (nw > 1) doC.y = .78; const k = nw * Math.max(ZAPAS, 1.22 / kam.aspect) * (c !== 'glowa' && (ruch === 'kolo' || ruch === 'meta') && widok !== 'silnik' ? 1.22 : 1); if (c !== 'glowa' && widok !== 'silnik' && (ruch === 'kolo' || ruch === 'meta')) doC.y += .22; if (c === 'glowa') doK.set(_gl.x + p[0] * .75, _gl.y + .12, _gl.z + p[2] * .75); else doK.set(p[0] + (sr ? doC.x : 0), p[1], p[2]); doK.sub(doC).multiplyScalar(k).add(doC); if (doK.y < .1) doK.y = .1; }
+function krokSwiata(dt) {
+  tR += dt; G.t += dt; RUCH[ruch][1](tR, dt);
+  Animacja.krok(b, dt, G); korzen.rotation.y = -b.slipAng + b.katW; przechyl.rotation.z += (b.roll * .86 - przechyl.rotation.z) * Math.min(1, dt * 12); Animacja.maszyna(b, u);
+  const buks = b.speed > 1 && b.speed < 14 && ruch === 'start' ? 22 : 0; b.katKola -= b.speed / .336 * dt; b.katBuks -= (buks + 9 * clamp(-b.roll, 0, 1)) * dt; u.tyl.rotation.x = -(b.katKola + b.katBuks); u.przodK.rotation.x = -b.katKola;
+  Zawodnik3D.pozuj(zaw, maszyna.grupa, Animacja.poza(b, przechyl.rotation.z));
+  tor.material.map.offset.y = (tor.material.map.offset.y + b.speed * dt / 2) % 1;
+  u.tyl.getWorldPosition(tylSw); pyl.krok(dt, b.speed > 2 ? 60 * b.thr + 420 * clamp(-b.roll * 1.2, 0, 1) + (buks ? 420 : 0) : 0, -clamp(-b.roll, 0, 1));
+}
+function rysuj(dt) {
+  if (celeb) { kadr(); const f = celeb === 1 && !rysuj.byl ? 1 : Math.min(1, dt * 6); kam.position.lerp(doK, f); ster.target.lerp(doC, f); if (kam.position.distanceTo(doK) < .01) celeb = null; rysuj.byl = true; }
+  ster.autoRotate = obrot; ster.autoRotateSpeed = 2.2; ster.update();
+  for (const q of uwagi) { q.nosnik.localToWorld(_gl.copy(q.l)).project(kam); q.p.style.transform = `translate(${(_gl.x + 1) / 2 * innerWidth}px,${(1 - _gl.y) / 2 * innerHeight}px)`; }
+  rend.render(scena, kam);
+}
+ster.addEventListener('start', () => celeb = null);
+let ost = 0; // wolny sprzęt: najpierw mniejsza gęstość obrazu, potem bez cieni
+let wolne = 0, stopien = 0; function odciaz(ms) { wolne = ms > 34 ? wolne + 1 : Math.max(0, wolne - 2); if (wolne < 25 || stopien > 2) return; wolne = 0; stopien++; if (stopien === 1) rend.setPixelRatio(Math.min(1, devicePixelRatio)); if (stopien === 2) { glowne.castShadow = false; } if (stopien === 3) rend.setPixelRatio(.7); }
+function petla(t) { requestAnimationFrame(petla); if (ost) odciaz(t - ost); const dt = Math.min(.05, (t - ost) / 1000); ost = t; if (!pauza) krokSwiata(dt * tempo); rysuj(dt); }
+const czc = document.fonts && document.fonts.load ? Promise.race([Promise.all([600, 700, 800].map(w => document.fonts.load(w + ' 40px "Barlow Condensed"', 'ŻUŻEL'))), new Promise(r => setTimeout(r, 2500))]).catch(() => 0) : Promise.resolve();
+Promise.all([Zuzlowiec.wczytaj(ZASOBY.glb, ZASOBY.faldy), czc]).then(() => {
+  ustawRuch('luk'); zbuduj(0); zaznacz2(0); ustawWidok('wzor'); rozmiar();
+  for (let i = 0; i < 90; i++) krokSwiata(1 / 60);
+  const n = Math.round(maszyna.troj + zaw.troj); el('opis').textContent = `Model i animacje, które trafią do gry. ${(n / 1000).toFixed(0)} tys. trójkątów z motocyklem.`;
+  el('lad').remove(); window.gotowe = true; requestAnimationFrame(petla);
+}).catch(e => { el('lad').textContent = 'Nie udało się wczytać modelu: ' + (e && e.message || e); throw e; });
+</script>
+</body>
+</html>

@@ -235,3 +235,10 @@ Co zostało zrobione pod kątem starych komputerów:
 
 Wygładzanie krawędzi zmienia się dopiero po odświeżeniu strony — to ustawienie
 kontekstu WebGL.
+
+## Nowy model zawodnika i motocykla (w przygotowaniu)
+
+`test-modelu.html` pokazuje nowy motocykl (`js/motocykl.js`) i zawodnika (`js/zuzlowiec.js`,
+`modele/zuzlowiec.glb`) w animacjach z gry. Gra jeszcze ich nie używa. Stronę trzeba otwierać przez serwer,
+na przykład `python3 -m http.server`. Siatka ciała to przerobiony model „Racer Bike/Car”
+(Subhash5922j, Sketchfab, CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowania.

@@ -44,6 +44,18 @@ const Animacja = (() => {
     upadek:  [0.02, 0.77, -0.17, 0.86, 0.07, 0.00, 0.20, 0.30, 0.30, P_X, P_Z, 0.10, 0, -P_X, P_Z, 0.10, 0, 0.20, 0.16]
   };
   const NAZWY = Object.keys(pozy);
+  /* Punkty, których trzyma się zawodnik. Domyślne pasują do obecnego motocykla;
+     nowy model podaje własne przez ustawKotwy (js/motocykl.js).
+     but — o ile grubsza jest podeszwa, palce — o ile stopa ma stać bardziej płasko. */
+  const KT = { podX: P_X, podY: P_Y, podZ: P_Z, chwX: 0.312, chwY: 1.078, chwZ: -0.0245, but: 0, palce: 0 };
+  function ustawKotwy(k) {
+    for (const n of NAZWY) for (const [ix, iz, zn] of [[9, 10, 1], [13, 14, -1]]) {
+      const q = pozy[n]; if (q[ix] !== zn * KT.podX) continue;            // tylko stopy stojące na podnóżku
+      q[ix] = zn * k.podX; q[iz] += k.podZ - KT.podZ;
+    }
+    for (const n in KT) if (k[n] !== undefined) KT[n] = k[n];
+    for (const n in k.pozy || {}) for (const q in k.pozy[n]) pozy[n][POLA.indexOf(q)] = k.pozy[n][q];
+  }
   // tempo [rad/s] i tłumienie: nogi reagują szybciej niż ciężki tułów
   const TEMPO = { bx: 8, by: 9, bz: 8, pochyl: 8.5, bok: 8, skret: 8, lx: 11, lz: 11, lgr: 12, px: 11, pz: 11, pgr: 12 };
   const TLUM = 0.74;
@@ -233,9 +245,9 @@ const Animacja = (() => {
     const kat = b.model.userData.mot.rotation.x;
     D.bx = a.bx; D.by = a.by + a.pod; D.bz = a.bz;
     const c = Math.cos(a.skr), s = Math.sin(a.skr);
-    D.glx = 0.312 * c - 0.0245 * s; D.glz = 0.5425 - 0.312 * s - 0.0245 * c;
-    D.gpx = -0.312 * c - 0.0245 * s; D.gpz = 0.5425 + 0.312 * s - 0.0245 * c;
-    D.gly = D.gpy = 1.078;
+    D.glx = KT.chwX * c + KT.chwZ * s; D.glz = 0.5425 - KT.chwX * s + KT.chwZ * c;
+    D.gpx = -KT.chwX * c + KT.chwZ * s; D.gpz = 0.5425 + KT.chwX * s + KT.chwZ * c;
+    D.gly = D.gpy = KT.chwY;
     // Tułów pochyla się dodatkowo, gdy ręce nie sięgałyby manetek.
     let poch = a.pochyl;
     for (let i = 0; i < 4; i++) {
@@ -259,12 +271,13 @@ const Animacja = (() => {
     // Stopy: na podnóżku albo na torze — wtedy wysokość wynika z przechyłu,
     // pochylenia toru i uniesienia przodu, więc but naprawdę sunie po ziemi.
     const spad = lezy ? 0 : (surfaceY(b.s, b.lat) - surfaceY(b.s, b.lat - 0.5)) / 0.5;
-    const stopa = (x, z, h, gr) => lerp(0.301, clamp(naTorze(x, h, sn, cs, spad) + z * Math.sin(kat) - b.model.userData.mot.position.y, 0.02, 0.72), clamp(gr, 0, 1));
+    const stopa = (x, z, h, gr) => lerp(KT.podY, clamp(naTorze(x, h + KT.but, sn, cs, spad) + z * Math.sin(kat) - b.model.userData.mot.position.y, 0.02, 0.72), clamp(gr, 0, 1));
     D.slx = a.lx; D.slz = a.lz; D.sly = stopa(a.lx, a.lz, a.lh, a.lgr);
     D.spx = a.px; D.spz = a.pz; D.spy = stopa(a.px, a.pz, a.ph, a.pgr);
     const tg = -sn / cs, gl = clamp(a.lgr, 0, 1), gp = clamp(a.pgr, 0, 1);
     D.tlx = 0.10 + 0.10 * gl; D.tly = lerp(-0.22, D.tlx * tg - 0.10, gl); D.tlz = 1;
     D.tpx = -0.08; D.tpy = lerp(-0.22, D.tpx * tg - 0.10, gp); D.tpz = 1;
+    D.tly -= KT.palce; D.tpy -= KT.palce;
     // Głowa w układzie motocykla: patrzY w dół, patrz w bok, obr odrabia przechył.
     D.gp = a.patrzY; D.patrz = a.patrz; D.obr = -fi * a.patrzR;
     // Zwycięzca: lewa ręka puszcza kierownicę i idzie w górę.
@@ -276,5 +289,5 @@ const Animacja = (() => {
     return D;
   }
 
-  return { krok, maszyna, poza, pozy };
+  return { krok, maszyna, poza, pozy, ustawKotwy };
 })();
