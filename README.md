@@ -94,10 +94,12 @@ CC BY 4.0): bez kasku i butów, uproszczona, z nowymi butami i układem malowani
 
 ## Prezentacja i obsługa zawodów
 
-Każdy nowy bieg zaczyna prezentacja (ok. 10 s): panie z numerami zawodników,
+Każdy nowy bieg zaczyna prezentacja (ok. 10 s): panie z numerami zawodników
+stojące przodem do nich na wprost ich pól,
 kierownik startu zapraszający pod taśmę i zejście pań na krzesła na murawie.
 **Enter** albo przycisk na ekranie pomija ją, a powtórka biegu ma tylko krótką
-wersję. Przy zielonym świetle kierownik przechodzi za zawodników, a po starcie
+wersję. Gdy zawodnicy są ustawieni, kierownik rozkłada ręce na boki, opuszcza je
+i przechodzi za zawodników, a po starcie
 schodzi na murawę. Wirażowi podnoszą czerwone chorągiewki, gdy bieg zostaje
 przerwany. Kolejność i czasy zebrane są w `js/obsluga.js`.
 
@@ -105,6 +107,8 @@ Sylwetki są w `modele/ludzie.bin` (na niskiej grafice `ludzie-lekki.bin`),
 skóra, włosy i brwi w `modele/tekstury/ludzie-*.jpg`. Kombinezony, bluzy
 i tablice maluje kod. Pliki wczytują się w tle: dopóki ich nie ma, bieg odbywa
 się bez obsługi na torze. Osoby stojące dalej niż ok. 24 m rysowane są prościej.
+Dłonie pań mają kształt chwytu i są przypięte do krawędzi tablicy: poza podaje
+tylko położenie tablicy (`tx`, `ty`, `tz`) i wysokość chwytu (`uch`).
 
 Ciała, ubrania i włosy pochodzą z MakeHuman i jego paczek społeczności
 (m.in. włosy: culturalibre, sonntag78), wszystko na licencji CC0; twarze nie

@@ -244,7 +244,7 @@ const Motocykl = (() => {
       F.plytka(x, X(-.44), Y(.685), 215, 92, o); F.tekst(x, String(o.numer), X(-.44), Y(.683), 86, '#101216', 800);
       nap('SZPRYCHA', -.455, .575, 200, { kol: '#fff', obr: '#0b0d12' });
       nap('OLEJ KRZEMIEŃ', -.475, .485, 210, { kol: o.lamowka, obr: '#fff' });
-      nap('ŻWIR', -.47, .385, 130, { kol: '#fff' });
+      nap('KUFLOWE', -.47, .385, 170, { kol: '#fff' });
       nap('METANOL 500', .03, .738, 215, { kol: '#fff', znak: o.lamowka, kat: kat * .16 });
       nap('ZĄBEK', -.13, .555, 125, { kol: '#fff', znak: o.lamowka });
       nap('CZWARTY BIEG', .335, .855, 150, { kol: F.kontrast(o.baza), kat: kat * .5 });
@@ -255,7 +255,7 @@ const Motocykl = (() => {
     pole('oslona', 560, 260, (x) => {
       const g = x.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, F.jasniej(o.akcent, .12)); g.addColorStop(1, F.ciemniej(o.akcent, .72)); x.fillStyle = g; x.fillRect(0, 0, 560, 260);
       const k = F.kontrast(o.akcent);
-      x.fillStyle = k; F.kolowy(x, 280, 46, 27); F.tekst(x, 'ŻWIR', 280, 116, 82, k, 800); F.tekst(x, 'OPONY ŻUŻLOWE', 280, 170, 24, k, 700);
+      x.fillStyle = k; F.kolowy(x, 280, 46, 27); F.tekst(x, 'KUFLOWE', 280, 122, 60, k, 800);
       x.fillStyle = 'rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(0, 40); x.lineTo(150, 60); x.lineTo(110, 150); x.lineTo(0, 110); x.fill(); x.beginPath(); x.moveTo(560, 40); x.lineTo(410, 60); x.lineTo(450, 150); x.lineTo(560, 110); x.fill();
       F.brud(x, 560, 260, 60, .5, o.ziarno + 21);
     });

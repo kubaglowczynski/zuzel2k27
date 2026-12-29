@@ -71,7 +71,7 @@ const Zuzlowiec = (() => {
         wiel(Az, [T(s * 16.5, 118), T(s * 24, 122), T(s * 24, 100), T(s * 14.5, 100)]);
         linia(L, 6, [T(s * 6.5, 149), T(s * 12.5, 141), T(s * 14, 134), T(s * 14.5, 128), T(s * 15.5, 116), T(s * 13, 104), T(s * 12, 84)]);
         linia(L, 5, [T(s * 12.5, 141), T(s * 24, 138.5)]);
-        F.nalepka(x, s > 0 ? 'MROZY' : 'ŻWIR', ...T(s * 14.5, 144), 62, { kol: '#fff', kat: s * .16 });
+        F.nalepka(x, s > 0 ? 'MROZY' : 'KUFLOWE', ...T(s * 14.5, 144), 70, { kol: '#fff', kat: s * .16 });
       }
       wiel(A, [T(-12, 158), T(12, 158), T(8, 150.3), T(0, 147.5), T(-8, 150.3)]); linia(L, 5, [T(-9, 150.6), T(0, 147.3), T(9, 150.6)]);
       F.tekst(x, 'KRZEMIEŃ', ...T(4.6, 151.6), 17, kA, 700); F.tekst(x, 'ZĄBEK', ...T(-4.6, 151.6), 17, kA, 700);
@@ -97,7 +97,7 @@ const Zuzlowiec = (() => {
       // numer na barwnym polu
       x.fillStyle = L; F.prost(x, ...t(13.2, 141), 264, 272, 14); x.fill(); x.fillStyle = B; F.prost(x, ...t(12.8, 140.6), 256, 264, 12); x.fill(); x.fillStyle = A; F.prost(x, ...t(12.1, 139.9), 242, 250, 8); x.fill();
       F.tekst(x, String(o.numer), ...t(0, 127.4), String(o.numer).length > 2 ? 150 : 215, kA, 800, { skos: .08 });
-      F.nalepka(x, 'OPONY ŻWIR', ...t(0, 109.6), 170, { kol: '#fff', znak: L });
+      F.nalepka(x, 'KUFLOWE', ...t(0, 109.6), 170, { kol: '#fff', znak: L });
       wiel('#0b0c0f', [t(-24, 105.5), t(24, 105.5), t(24, 101), t(-24, 101)]); x.fillStyle = A; F.kolowy(x, ...t(0, 103), 26);
       F.nalepka(x, 'MROZY I SYN', ...t(0, 95.5), 176, { kol: '#fff', obr: L });
       F.brud(x, 600, 760, 220, .7, o.ziarno + 32, .1);
@@ -108,7 +108,7 @@ const Zuzlowiec = (() => {
       wiel(A, [[X(-70), 30], [X(120), 30], [X(105), 190], [X(60), 250], [X(-40), 250], [X(-75), 170]]);
       wiel(B, [[X(60), 30], [X(120), 30], [X(105), 190], [X(60), 250], [X(40), 150]]);
       linia(L, 6, [[X(-70), 30], [X(-75), 170], [X(-40), 250], [X(60), 250], [X(105), 190], [X(120), 30]]); linia(L, 5, [[0, 34], [w, 34]]);
-      F.nalepka(x, 'MROZY', X(-8), 78, 84, { kol: kA }); F.nalepka(x, 'ŻWIR', X(-14), 128, 72, { kol: '#fff', obr: '#12151b' }); F.nalepka(x, 'ZĄBEK', X(-12), 178, 78, { kol: kA, znak: L });
+      F.nalepka(x, 'MROZY', X(-8), 78, 84, { kol: kA }); F.nalepka(x, 'KUFLOWE', X(-14), 128, 88, { kol: '#fff', obr: '#12151b' }); F.nalepka(x, 'ZĄBEK', X(-12), 178, 78, { kol: kA, znak: L });
       x.fillStyle = '#0c0d10'; F.prost(x, 165, 262, 170, 78, 26); x.fill(); x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 3; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(180, 278 + i * 15); x.lineTo(320, 278 + i * 15); x.stroke(); }
       wiel(B, [[70, 352], [430, 352], [430, 446], [70, 446]]); linia(L, 7, [[0, 352], [w, 352]]); linia(L, 7, [[0, 446], [w, 446]]);
       F.nalepka(x, 'KRZEMIEŃ', X(-20), 400, 170, { kol: L }); x.fillStyle = '#15181e'; F.kolowy(x, X(110), 400, 30);
@@ -121,10 +121,10 @@ const Zuzlowiec = (() => {
       wiel(B, [[X(-60), 0], [X(-8), 0], [X(-14), 200], [X(-64), 300]]);
       wiel(L, [[X(-70), 420], [X(56), 400], [X(62), 520], [X(-76), 540]]); wiel(Az, [[X(-76), 540], [X(62), 520], [X(66), 640], [X(-80), 640]]);
       for (const q of [[[X(48), 0], [X(52), 330], [X(66), 640]], [[X(-60), 0], [X(-66), 330], [X(-80), 640]]]) linia(L, 7, q);
-      F.nalepka(x, 'METANOL', X(18), 190, 190, { kol: kA, kat: m * -Math.PI / 2 }); F.nalepka(x, 'ŻWIR', X(-4), 365, 92, { kol: kA }); x.fillStyle = '#fff'; F.kolowy(x, X(-6), 462, 36); F.nalepka(x, 'MROZY', X(-6), 580, 100, { kol: '#fff' });
+      F.nalepka(x, 'METANOL', X(18), 190, 190, { kol: kA, kat: m * -Math.PI / 2 }); F.nalepka(x, 'KUFLOWE', X(-4), 365, 112, { kol: kA }); x.fillStyle = '#fff'; F.kolowy(x, X(-6), 462, 36); F.nalepka(x, 'MROZY', X(-6), 580, 100, { kol: '#fff' });
       // napisy na udzie i białe pole kolana z przodu
       F.nalepka(x, 'SZPRYCHA', X(112), 130, 104, { kol: '#fff', znak: L }); F.nalepka(x, 'ZĄBEK', X(116), 188, 84, { kol: '#ff8a2a' }); F.nalepka(x, 'KRZEMIEŃ', X(118), 240, 92, { kol: '#fff' });
-      const kx = X(155); x.fillStyle = L; x.fillRect(kx - 92, 348, 184, 196); x.fillStyle = B; x.fillRect(kx - 92, 362, 184, 168); x.fillStyle = '#15181e'; F.kolowy(x, kx, 418, 42); F.nalepka(x, 'OPONY ŻWIR', kx, 494, 140, { kol: '#15181e' });
+      const kx = X(155); x.fillStyle = L; x.fillRect(kx - 92, 348, 184, 196); x.fillStyle = B; x.fillRect(kx - 92, 362, 184, 168); x.fillStyle = '#15181e'; F.kolowy(x, kx, 418, 42); F.nalepka(x, 'KUFLOWE', kx, 494, 140, { kol: '#15181e' });
       x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 3; for (const y of [386, 446, 510]) { x.beginPath(); x.moveTo(kx - 90, y); x.quadraticCurveTo(kx, y + 9, kx + 90, y); x.stroke(); }
       wiel(A, [[X(66), 640], [X(-80), 640], [X(-70), 720], [X(50), 720]]); wiel(o.baza, [[0, 726], [620, 726], [620, 880], [0, 880]]); for (const q of [[[X(66), 640], [X(50), 722]], [[X(-80), 640], [X(-70), 722]], [[X(50), 722], [X(-70), 722]]]) linia(L, 6, q);
       F.nalepka(x, 'SZPRYCHA', kx - m * 6, 668, 218, { kol: '#dfe6ee', kat: m * -Math.PI / 2 }); F.nalepka(x, 'ZĄBEK', kx - m * 58, 650, 150, { kol: L, kat: m * -Math.PI / 2 });
@@ -134,14 +134,14 @@ const Zuzlowiec = (() => {
     });
     for (const k of ['gL', 'gP']) pole(k, 170, 150, () => {
       x.fillStyle = A; x.fillRect(0, 0, 85, 150); x.fillStyle = F.ciemniej(A, .34); x.fillRect(85, 0, 85, 150);
-      x.fillStyle = Az; x.fillRect(0, 0, 14, 150); x.fillStyle = kA; F.kolowy(x, 30, 72, 9); F.tekst(x, 'ŻWIR', 30, 95, 13, kA, 800);
+      x.fillStyle = Az; x.fillRect(0, 0, 14, 150); x.fillStyle = kA; F.kolowy(x, 30, 72, 9); F.tekst(x, 'KUFLOWE', 40, 95, 11, kA, 800);
       x.fillStyle = F.ciemniej(A, .75); for (let i = 0; i < 4; i++) { F.prost(x, 44, 26 + i * 25, 15, 17, 5); x.fill(); } F.brud(x, 170, 150, 40, .45, o.ziarno + 60);
     });
     for (const k of ['bL', 'bP']) pole(k, 170, 290, () => {
       const m = k === 'bL' ? -1 : 1, X = a => 85 + m * a;
       const Y = y => (17.5 - y) * 14.5;                                                 // centymetry nad torem -> kanwa
       x.fillStyle = '#141518'; x.fillRect(0, 0, 170, 290);
-      wiel(B, [[X(-20), 0], [X(22), 0], [X(28), Y(7)], [X(6), Y(4.5)], [X(-12), Y(6)]]); F.nalepka(x, 'ŻWIR', X(4), Y(11.5), 34, { kol: '#15181e' });
+      wiel(B, [[X(-20), 0], [X(22), 0], [X(28), Y(7)], [X(6), Y(4.5)], [X(-12), Y(6)]]); F.nalepka(x, 'KUFLOWE', X(4), Y(11.5), 40, { kol: '#15181e' });
       for (const y of [13.6, 10.6, 7.6]) { x.fillStyle = '#0a0b0c'; x.fillRect(X(26) - 34, Y(y) - 11, 68, 20); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(X(26) - 34, Y(y) - 12, 68, 2.4); x.fillStyle = '#b9bec4'; x.fillRect(X(20) - 5, Y(y) - 7, 10, 12); }
       wiel('#3d4148', [[X(40), Y(5.6)], [X(14), Y(4.4)], [X(10), Y(1.4)], [X(85), Y(1.4)], [X(85), Y(5.6)]]); linia('rgba(0,0,0,.8)', 3, [[X(40), Y(5.6)], [X(14), Y(4.4)], [X(10), Y(1.4)]]);
       wiel('#2b2e33', [[X(-85), Y(8)], [X(-34), Y(7)], [X(-22), Y(1.4)], [X(-85), Y(1.4)]]); linia('rgba(0,0,0,.8)', 3, [[X(-34), Y(7)], [X(-22), Y(1.4)]]);
@@ -169,7 +169,7 @@ const Zuzlowiec = (() => {
     // dolna część i szczęka czarne
     wiel('#15171b', [[0, .72], [.75, .74], [1.25, .72], [1.75, .84], [2.2, 1], [0, 1]]);
     wiel('#2a2e35', [[.30, .80], [.95, .80], [1.15, .86], [.6, .93], [.34, .93]]);
-    for (const s of [-1, 1]) { F.nalepka(x, 'ŻWIR', u(s * 1.78), h(.755), .10 * R, { kol: '#fff', obr: o.lamowka }); F.nalepka(x, 'METANOL', u(s * 2.35), h(.36), .13 * R, { kol: jasny ? '#1a1d23' : '#fff' }); F.tekst(x, 'KRZEMIEŃ', u(s * .72), h(.865), .021 * R, '#cfd4da', 800); }
+    for (const s of [-1, 1]) { F.nalepka(x, 'KUFLOWE', u(s * 1.78), h(.755), .125 * R, { kol: '#fff', obr: o.lamowka }); F.nalepka(x, 'METANOL', u(s * 2.35), h(.36), .13 * R, { kol: jasny ? '#1a1d23' : '#fff' }); F.tekst(x, 'KRZEMIEŃ', u(s * .72), h(.865), .021 * R, '#cfd4da', 800); }
     for (const b of [0, R]) { x.save(); F.tekst(x, String(o.numer), b, h(.52), .115 * R, F.kontrast(K), 800); x.restore(); }
     F.brud(x, R, h(1), 120, .35, o.ziarno + 80, .3);
     // daszek
@@ -177,7 +177,7 @@ const Zuzlowiec = (() => {
     x.fillStyle = cien; for (const s of [.09, .41]) { x.beginPath(); x.moveTo(s * R - .03 * R, 0); x.lineTo(s * R + .03 * R, 0); x.lineTo((s < .2 ? s + .05 : s - .05) * R, .3 * R); x.fill(); }
     x.fillStyle = pas; x.fillRect(0, .275 * R, .5 * R, .010 * R); F.nalepka(x, 'SZPRYCHA', .25 * R, .20 * R, .19 * R, { kol: '#fff', obr: '#15171b' }); F.brud(x, .5 * R, .3 * R, 50, .4, o.ziarno + 81); x.restore();
     // pasek gogli
-    x.fillStyle = '#111317'; x.fillRect(.5 * R, .70 * R, .5 * R, .12 * R); for (let i = 0; i < 4; i++) F.tekst(x, i % 2 ? 'ŻWIR' : 'MROZY', (.565 + i * .125) * R, .76 * R, .052 * R, i % 2 ? o.akcent : '#f4f4f2', 800);
+    x.fillStyle = '#111317'; x.fillRect(.5 * R, .70 * R, .5 * R, .12 * R); for (let i = 0; i < 4; i++) F.tekst(x, i % 2 ? 'KUFLOWE' : 'MROZY', (.565 + i * .125) * R, .76 * R, (i % 2 ? .032 : .042) * R, i % 2 ? o.akcent : '#f4f4f2', 800);
     x.fillStyle = '#fff'; x.fillRect(.985 * R, .985 * R, R, R);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
   }

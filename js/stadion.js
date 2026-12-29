@@ -82,7 +82,7 @@ const texKrzeslo = () => texStad('krzeslo', () => {
 
 // Reklamy na bandzie: 16 paneli w atlasie 2×8. Firmy są zmyślone.
 const REKLAMY = [
-  ['ŻUŻEL 2K27', '#10233f', '#f4f1e8', '#e0382c'], ['OPONY ŻWIR', '#f0ede4', '#1b1d20', '#e0382c'],
+  ['ŻUŻEL 2K27', '#10233f', '#f4f1e8', '#e0382c'], ['KUFLOWE', '#f0ede4', '#1b1d20', '#e0382c'],
   ['METANOL 500', '#c5281f', '#ffffff', '#ffd23c'], ['CEGIELNIA ŁUK', '#7e3520', '#f6e4c9', '#f6e4c9'],
   ['RADIO WIRAŻ', '#f2c21a', '#14161a', '#14161a'], ['WARSZTAT U ZDZICHA', '#17202b', '#ffb21f', '#ffffff'],
   ['KAWA CZWARTY BIEG', '#3a2115', '#f0d9b4', '#d08a3a'], ['HURTOWNIA SZPRYCHA', '#e9edf0', '#0f4c81', '#0f4c81'],

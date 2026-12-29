@@ -115,7 +115,7 @@ const Postac = (() => {
       }
       if (!tyl) {
         x.fillStyle = '#0c0d10'; x.fillRect(-.0035, .96, .007, .6); x.fillStyle = '#c9ccd0'; x.fillRect(-.0014, .96, .0028, .6); // zamek
-        pisz(x, 'ŻWIR', .062, 1.335, .030, s.pis); pisz(x, 'METANOL', .105, .985, .026, s.pis, false, -.18);
+        pisz(x, 'KUFLOWE', .058, 1.335, .023, s.pis); pisz(x, 'METANOL', .105, .985, .026, s.pis, false, -.18);
       } else { pisz(x, 'SZPRYCHA', 0, 1.36, .040, s.pis, true); }
       x.fillStyle = '#0f1013'; x.fillRect(-1, -1, 3, 1.213);                                                                 // botki
       x.fillStyle = '#2a2c31'; x.fillRect(-1, .200, 3, .006); x.fillStyle = '#08090b'; x.fillRect(-1, -.1, 3, .112);
@@ -136,7 +136,7 @@ const Postac = (() => {
       }
       pas('#131418', -1, 1.565, 2, .2);
       if (tyl) { pas('#131418', -.165, 1.305, .33, .13); pisz(x, 'KIEROWNIK', 0, 1.400, .060, '#f3f2ee', true); pisz(x, 'STARTU', 0, 1.340, .060, '#f3f2ee', true); }
-      else { pas('#08090b', -.006, .7, .012, .9); pas('#b9bcc0', -.0018, .7, .0036, .9); pas('#131418', .078, 1.40, .10, .040); pisz(x, 'ŻWIR', .128, 1.42, .036, '#e2433a'); }
+      else { pas('#08090b', -.006, .7, .012, .9); pas('#b9bcc0', -.0018, .7, .0036, .9); pas('#131418', .062, 1.40, .132, .040); pisz(x, 'KUFLOWE', .128, 1.42, .024, '#e2433a'); }
     });
     // wirażowy: ciemna kurtka z odblaskiem i napisem na plecach
     for (const tyl of [0, 1]) na(tyl ? 'wirT' : 'wirP', () => {
@@ -169,7 +169,7 @@ const Postac = (() => {
     if (szkielety[typ]) return szkielety[typ];
     const J = {}; for (const k in m.kosci) J[k] = new THREE.Vector3(...m.kosci[k]); for (const k of ['tablica', 'drzewce', 'plat']) J[k] = V(); J.plat.y = .52;
     const B = {}; KOSCI.forEach(k => B[k] = new THREE.Quaternion());
-    const o = { J, B, dl: {}, palOs: {} };
+    const o = { J, B, dl: {}, palOs: {}, chwyt: null };
     for (const s of ['L', 'P']) {
       const S = J['ram' + s], E = J['prz' + s], N = J['dlon' + s], d1 = E.clone().sub(S), d2 = N.clone().sub(E), sw = N.clone().sub(S).normalize();
       const prz = d1.clone().addScaledVector(sw, -d1.dot(sw)).negate();                                        // przód ręki: przeciwnie do łokcia
@@ -180,6 +180,14 @@ const Postac = (() => {
       // oś zginania palców: w poprzek dłoni, ku jej wnętrzu
       const p = n => new THREE.Vector3(...m.palce[n + s]), dl = p('p3').sub(N), os = dl.clone().cross(p('p33').sub(p('p3'))).normalize(); o.palOs[s] = os.applyQuaternion(B['dlon' + s].clone().invert());
       o['kier' + s] = d1.clone().normalize();
+    }
+    if (m.chwyt) {
+      // Panie: dłoń ma kształt chwytu i siedzi na krawędzi tablicy, a dolna część przedramienia skręca się razem z nią.
+      o.chwyt = {}; for (const [s, k] of [['L', 'drzewce'], ['P', 'plat']]) {
+        J[k].copy(J['prz' + s]); B[k].copy(B['prz' + s]); const a = m.chwyt[s].os;
+        _m.makeBasis(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[3], a[4], a[5]), new THREE.Vector3(a[6], a[7], a[8]));
+        o.chwyt[s] = { q: new THREE.Quaternion().setFromRotationMatrix(_m).invert().multiply(B['dlon' + s]), n: new THREE.Vector3(...m.chwyt[s].n) };
+      }
     }
     o.odw = KOSCI.map(k => new THREE.Matrix4().compose(J[k], B[k], JEDEN).invert());
     return szkielety[typ] = o;
@@ -223,8 +231,8 @@ const Postac = (() => {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.15, 0), 1.75);
     const g2 = new THREE.BufferGeometry(); for (const q in g.attributes) g2.setAttribute(q, g.attributes[q]); g2.setIndex(new THREE.BufferAttribute(I2, 1)); g2.boundingSphere = g.boundingSphere;   // dla widzianych z daleka
     const kosci = KOSCI.map(q => { const b = new THREE.Bone(); b.name = q; return b; }), s = new THREE.SkinnedMesh(g, materialDlaJakosci(mat[kob ? 'k' : 'm'])), H = {}, J = Sk.J;
-    KOSCI.forEach((q, i) => { const r = RODZIC[q], b = kosci[i]; H[q] = b; b.position.copy(J[q]); if (r) { b.position.sub(J[r]).applyQuaternion(_q.copy(Sk.B[r]).invert()); kosci[NR[r]].add(b); } else s.add(b); });
-    H.plat.position.set(0, .52, 0);
+    KOSCI.forEach((q, i) => { const r = Sk.chwyt && SKRET[q] || RODZIC[q], b = kosci[i]; H[q] = b; b.position.copy(J[q]); if (r) { b.position.sub(J[r]).applyQuaternion(_q.copy(Sk.B[r]).invert()); kosci[NR[r]].add(b); } else s.add(b); });
+    if (!Sk.chwyt) H.plat.position.set(0, .52, 0);
     s.bind(new THREE.Skeleton(kosci, Sk.odw), new THREE.Matrix4()); s.scale.setScalar(o.wzrost / 1.82); s.receiveShadow = false;
     return { siatka: s, bliska: g, daleka: g2, K: H, Sk, typ, skala: o.wzrost / 1.82, troj: I.length / 3 };
   }
@@ -232,7 +240,8 @@ const Postac = (() => {
   /* ---------- POZA ----------
      Cała poza to lista liczb; przejścia między pozami to ich płynne mieszanie.
      Punkty dłoni (Lx..Pz) podane są dla postaci wzorcowej o barku na wysokości 1,43 m. */
-  const POLA = ['hx', 'hy', 'hz', 'hp', 'hr', 'ho', 'kp', 'kr', 'ko', 'gp', 'go', 'Lx', 'Ly', 'Lz', 'Px', 'Py', 'Pz', 'lokL', 'lokP', 'pal', 'nad', 'tx', 'ty', 'tz', 'tp', 'to', 'tr', 'dx', 'dy', 'dz', 'fala'];
+  const POL_TAB = .241, SKRET = { drzewce: 'przL', plat: 'przP' };       // połowa szerokości tablicy; kości skrętu przedramion u pań
+  const POLA = ['hx', 'hy', 'hz', 'hp', 'hr', 'ho', 'kp', 'kr', 'ko', 'gp', 'go', 'Lx', 'Ly', 'Lz', 'Px', 'Py', 'Pz', 'lokL', 'lokP', 'pal', 'nad', 'uch', 'tx', 'ty', 'tz', 'tp', 'to', 'tr', 'dx', 'dy', 'dz', 'fala'];
   const qB = new THREE.Quaternion(), qK = new THREE.Quaternion(), qC = new THREE.Quaternion(), qO = new THREE.Quaternion(), qU = new THREE.Quaternion(), qG = new THREE.Quaternion(), pB = V(), pK = V(), pC = V(), _w = V(), _bieg = V(), _cel = V();
   // dwie kości a, b od S do T; biegun mówi, w którą stronę zgina się staw; zn: +1 łokieć, -1 kolano
   function dwieKosci(S, T, a, b, biegun, zn, qR, gora, dol) {
@@ -252,9 +261,11 @@ const Postac = (() => {
     _q2.setFromEuler(_e.set(p.kp * .4, p.ko * .4, p.kr * .4)); K.kreg.quaternion.copy(_q2); qK.copy(qB).multiply(_q2); r(pK, 'kreg', 'biodra').applyQuaternion(qB).add(pB);
     _q2.setFromEuler(_e.set(p.kp * .6, p.ko * .6, p.kr * .6)); K.klatka.quaternion.copy(_q2); qC.copy(qK).multiply(_q2); r(pC, 'klatka', 'kreg').applyQuaternion(qK).add(pK);
     K.szyja.quaternion.setFromEuler(_e.set(p.gp * .4, p.go * .4, 0)); K.glowa.quaternion.setFromEuler(_e.set(p.gp * .6, p.go * .6, 0));
+    K.tablica.position.set(p.tx, p.ty, p.tz); K.tablica.quaternion.setFromEuler(_e.set(p.tp, p.to, p.tr));
     for (let i = 0; i < 2; i++) {
-      const s = i ? 'P' : 'L', zn = i ? -1 : 1, lok = i ? p.lokP : p.lokL, bark = J['ram' + s], D = dl[s], sk = (D.ram + D.prz) / .545;
+      const s = i ? 'P' : 'L', zn = i ? -1 : 1, chw = o.Sk.chwyt && o.Sk.chwyt[s], lok = i ? p.lokP : p.lokL, bark = J['ram' + s], D = dl[s], sk = (D.ram + D.prz) / .545;
       _cel.set((i ? p.Px : p.Lx) + bark.x - zn * .19, bark.y + ((i ? p.Py : p.Ly) - 1.43) * sk, i ? p.Pz : p.Lz);
+      if (chw) _cel.set(zn * (POL_TAB - chw.n.x), p.uch + chw.n.y, chw.n.z).applyQuaternion(K.tablica.quaternion).add(K.tablica.position);   // nadgarstek tam, gdzie każe tablica
       // obojczyk unosi bark, gdy ręka idzie ponad głowę
       _w.copy(bark).sub(J.klatka).applyQuaternion(qC).add(pC).sub(_cel).negate().applyQuaternion(_q.copy(qC).invert()); const wzn = Math.acos(clamp(-_w.y / (_w.length() || 1), -1, 1)), un = smooth(clamp((wzn - .9) / 1.9, 0, 1)) * .50;
       K['oboj' + s].quaternion.setFromAxisAngle(_w.set(0, 0, 1), zn * un); qO.copy(qC).multiply(K['oboj' + s].quaternion);
@@ -262,13 +273,17 @@ const Postac = (() => {
       dwieKosci(_S, _cel, D.ram, D.prz, _bieg.set(zn * (.25 + lok), -.35, -1 + lok * .8), 1, qO, K['ram' + s], K['prz' + s]);
       // górna połowa ramienia: sam wychył bez skręcenia, żeby bark się nie wykręcał
       _w.copy(_L).applyQuaternion(_q.copy(qO).invert()); K['bar' + s].quaternion.setFromUnitVectors(o.Sk['kier' + s], _w).multiply(o.Sk.B['bar' + s]).slerp(K['ram' + s].quaternion, .35);
-      K['dlon' + s].quaternion.setFromAxisAngle(o.Sk.palOs[s], p.nad); K['pal' + s].quaternion.setFromAxisAngle(o.Sk.palOs[s], p.pal);
+      if (chw) {
+        _q.copy(qG).invert().multiply(_q2.copy(K.tablica.quaternion).multiply(chw.q));                                 // dłoń względem przedramienia
+        const k = angWrap(2 * Math.atan2(_q.y, _q.w)), kP = k * .35; o['skret' + s] = k; o['brak' + s] = Math.max(0, _S.distanceTo(_cel) - D.ram - D.prz + .002);
+        // skręt rozłożony: część już w łokciu, reszta narasta ku nadgarstkowi
+        _w.set(0, 1, 0); K['dlon' + s].quaternion.setFromAxisAngle(_w, -kP).multiply(_q); K[i ? 'plat' : 'drzewce'].quaternion.setFromAxisAngle(_w, k - kP); K['prz' + s].quaternion.multiply(_q.setFromAxisAngle(_w, kP));
+      } else { K['dlon' + s].quaternion.setFromAxisAngle(o.Sk.palOs[s], p.nad); K['pal' + s].quaternion.setFromAxisAngle(o.Sk.palOs[s], p.pal); }
       const st = i ? P : L, N = dl[s];
       r(_S, 'udo' + s, 'biodra').applyQuaternion(qB).add(pB);
       dwieKosci(_S, _cel.set(st[0], st[1] + J['sto' + s].y, st[2] + J['sto' + s].z), N.udo, N.gol, _bieg.set(zn * .10, 0, 1), -1, qB, K['udo' + s], K['gol' + s]);
       K['sto' + s].quaternion.copy(_q.copy(qG).invert().multiply(_q2.setFromEuler(_e.set(st[3], st[4] || zn * .14, 0))));
     }
-    K.tablica.position.set(p.tx, p.ty, p.tz); K.tablica.quaternion.setFromEuler(_e.set(p.tp, p.to, p.tr));
     if (o.flaga) {
       // drzewce trzymane w prawej dłoni, skierowane wzdłuż (dx, dy, dz); płat opada, gdy zwisa
       _D.set(p.dx, p.dy, p.dz).normalize(); K.drzewce.quaternion.copy(ustawOs(_q2, _P.copy(_D).negate(), _x.set(1, 0, .2)));
@@ -284,13 +299,13 @@ const Obsluga = (() => {
   const PELNA = 9.8, KROTKA = 2.6;                          // długość prezentacji [s]
   const KASKI_PAN = ['#d81f1f', '#1f5fd6', '#f0f0ee', '#f2c500'], WLOSY = ['#5e4230', '#2e2420', '#eebd80', '#74452c'], BRWI = ['#7a5640', '#54443a', '#a88a62', '#8a5a40'];
   const ZWISA = [.27, .80, .06];                             // dłoń opuszczona luźno
-  const STOI = { hx: 0, hy: -.012, hz: 0, hp: 0, hr: 0, ho: 0, kp: 0, kr: 0, ko: 0, gp: .02, go: 0, Lx: .245, Ly: .895, Lz: .04, Px: -.245, Py: .895, Pz: .04, lokL: .1, lokP: .1, pal: .6, nad: 0, tx: 0, ty: -3, tz: 0, tp: 0, to: 0, tr: 0, dx: -.12, dy: -1, dz: .22, fala: 0 };
+  const STOI = { hx: 0, hy: -.012, hz: 0, hp: 0, hr: 0, ho: 0, kp: 0, kr: 0, ko: 0, gp: .02, go: 0, Lx: .245, Ly: .895, Lz: .04, Px: -.245, Py: .895, Pz: .04, lokL: .1, lokP: .1, pal: .6, nad: 0, uch: 0, tx: 0, ty: -3, tz: 0, tp: 0, to: 0, tr: 0, dx: -.12, dy: -1, dz: .22, fala: 0 };
   const poza = o => Object.assign({}, STOI, o);
   const POZY = {
     stoi: STOI,
-    tablica: poza({ Lx: .20, Ly: 1.87, Lz: .06, Px: -.20, Py: 1.87, Pz: .06, lokL: .9, lokP: .9, pal: 1.25, nad: .20, ty: 2.245, tz: .035, kp: -.05, gp: .02, hx: .022, hr: .045, kr: -.05 }),
-    niesie: poza({ Px: -.27, Py: .90, Pz: .05, lokP: .2, tx: -.335, ty: .80, tz: .06, to: Math.PI / 2, tp: 0 }),
-    siedzi: poza({ hy: -.435, hz: -.42, hp: -.06, kp: .06, Lx: .30, Ly: .86, Lz: .03, Px: -.30, Py: .86, Pz: .03, lokL: .5, lokP: .5, ty: .865, tz: .045, tp: -.42 }),
+    tablica: poza({ uch: -.235, lokL: 2.0, lokP: 2.0, ty: 2.31, tz: .10, kp: -.05, gp: .02, hx: .022, hr: .045, kr: -.05 }),
+    niesie: poza({ uch: -.02, lokL: .15, lokP: .15, tx: 0, ty: 1.17, tz: .30, tp: -.10 }),
+    siedzi: poza({ hy: -.435, hz: -.42, hp: -.06, kp: .06, uch: -.03, lokL: .35, lokP: .35, ty: .970, tz: -.135, tp: -.18 }),
     // wirażowy trzyma chorągiewkę opuszczoną, drzewcem ku ziemi
     pilnuje: poza({ Px: -.25, Py: .90, Pz: .06, Lx: .245 }),
     macha: poza({ Px: -.34, Py: 1.80, Pz: .22, lokP: .7, dx: -.2, dy: 1, dz: .25, fala: 1, kp: -.03, gp: -.05 })
@@ -339,10 +354,10 @@ const Obsluga = (() => {
       const q = this._q || (this._q = {}); Object.assign(q, p);
       const a = this.krokF * TAU, od = Math.sin(this.t * 1.5 + this.los * 9), bujak = Math.sin(this.t * .55 + this.los * 5) * (1 - idzie) * (this.siad ? 0 : 1);
       q.hy += -.022 * idzie + Math.cos(2 * a) * .014 * idzie; q.hx += Math.sin(a + .6) * -.012 * idzie + bujak * .018; q.hr += bujak * .02 + Math.sin(a + .6) * .03 * idzie; q.kr -= bujak * .03; q.ho += Math.cos(a) * .10 * idzie; q.ko -= Math.cos(a) * .20 * idzie; q.kp += .035 * idzie + od * .008;
-      const wolnaL = c !== POZY.tablica && c !== POZY.siedzi, wolnaP = wolnaL && c !== POZY.niesie && !this.flaga, zam = .19 * clamp(this.v / 1.4, 0, 1.2);
+      const wolnaL = this.typ === 'm', wolnaP = wolnaL && !this.flaga, zam = .19 * clamp(this.v / 1.4, 0, 1.2);
       if (wolnaL) { q.Lz -= Math.cos(a) * zam; q.Ly += .05 * idzie * (1 - .6 * Math.cos(a)) * .7; } if (wolnaP) { q.Pz += Math.cos(a) * zam; q.Py += .05 * idzie * (1 + .6 * Math.cos(a)) * .7; }
-      if (c === POZY.niesie) { q.ty += Math.cos(2 * a) * .012 * idzie; q.tz += Math.cos(a) * .03 * idzie; q.Pz += Math.cos(a) * .03 * idzie; }
-      if (c === POZY.tablica) { const b = Math.sin(this.t * 1.25 + this.los * 4) * .05; q.tx += b; q.Lx += b; q.Px += b; q.tr = -b * .5; q.kr -= b * .8; }
+      if (c === POZY.niesie) { q.ty += Math.cos(2 * a) * .010 * idzie; q.tx += Math.sin(a + .6) * -.012 * idzie; q.to += Math.cos(a) * -.05 * idzie; }
+      if (c === POZY.tablica) { const b = Math.sin(this.t * 1.25 + this.los * 4) * .05; q.tx += b; q.tr = -b * .5; q.kr -= b * .8; }
       if (c === POZY.macha) { const b = Math.sin(this.t * 5.2 + this.los); q.dx = -.1 + b * .85; q.dz = .25; q.Px += b * .14; q.kr -= b * .06; q.ty = -3; }
       this.patrzA = (this.patrzA || 0) + (clamp(this.patrz, -1.25, 1.25) - (this.patrzA || 0)) * Math.min(1, dt * 5);
       q.go += this.patrzA * .75; q.ko += this.patrzA * .25;
@@ -354,7 +369,7 @@ const Obsluga = (() => {
     rusza() { return this.trasa.length > 0 || this.v > .02; }
   }
 
-  let grupa = null, kier = null, panie = [], wir = [], osoby = [], rekw = null, matKrzesel = null, jakosc = '', nrBudowy = 0, bieg = null, toczenie = [], pelna = false, etap = '', cienie = null, licz = 0;
+  let grupa = null, kier = null, panie = [], wir = [], osoby = [], rekw = null, matKrzesel = null, jakosc = '', nrBudowy = 0, bieg = null, toczenie = [], pelna = false, etap = '', cienie = null, licz = 0, znak = 0;     // znak: ile sekund trwa gest „ustawieni”
 
   /* ---------- krzesła dla pań na murawie ---------- */
   const KRZESLO = i => ({ ds: 3.0 + i * .95, lat: -TRK.HW - 3.4 });
@@ -437,13 +452,14 @@ const Obsluga = (() => {
   // ludzie na miejscach z początku prezentacji
   function rozstaw(czyPelna) {
     if (!kier) return; naMiejsca();
-    const m = naStarcie(-.62, 0); kier.stan(m, m.przod + Math.PI, POZY.stoi); etap = 'pod';
+    const m = naStarcie(-.62, 0); kier.stan(m, m.przod + Math.PI, POZY.stoi); etap = 'pod'; znak = 0;
     if (!czyPelna) return;
     Postac.tablice(KASKI_PAN.map(k => { const b = G.bikes.find(q => q.kask.toLowerCase() === k); return b && { numer: b.numerMeczowy, kol: k }; }));
-    // Pani stoi przed taśmą, obok toru jazdy swojego zawodnika. Najdalsza schodzi pierwsza
+    // Pani stoi za taśmą na wprost pola swojego zawodnika, przodem do niego: tablica pokazuje,
+    // gdzie ma podjechać. Najdalsza schodzi pierwsza
     // i siada najbliżej, dzięki czemu nie wpadają na siebie.
     panie.forEach((o, i) => { const b = G.bikes.find(q => q.kask.toLowerCase() === KASKI_PAN[i]); if (!b) return;
-      const g = gate(b.obs.pole), p = naStarcie(1.35, g - .95); o.stan(p, p.przod, POZY.tablica); o.pole = b.obs.pole; o.wyszla = false; });
+      const g = gate(b.obs.pole), p = naStarcie(1.35, g - .12); o.stan(p, p.przod + Math.PI, POZY.tablica); o.pole = b.obs.pole; o.wyszla = false; });
   }
   function ustawToczenie(t) {
     for (const q of toczenie) {
@@ -452,8 +468,20 @@ const Obsluga = (() => {
       const tt = toTrack(q.b.x, q.b.z); q.b.s = tt.s; q.b.lat = tt.lat;
     }
   }
+  // Znak „zawodnicy ustawieni”: ręce w bok na wysokość barków, chwila bezruchu, potem opadają.
+  // Dopiero gdy opadną, kierownik rusza za zawodników.
+  const ZNAK = 1.55;
+  function znakUstawieni(q, t) {
+    if (!(t > 0 && t < ZNAK)) return;
+    const u = smooth(clamp(t / .42, 0, 1)) * (1 - smooth(clamp((t - .92) / (ZNAK - .92), 0, 1))), a = lerp(.10, 1.50, u), R = .535, wn = smooth(clamp(u * 3, 0, 1));
+    for (const [n, zn] of [['L', 1], ['P', -1]]) {
+      q[n + 'x'] = lerp(q[n + 'x'], zn * (.19 + Math.sin(a) * R), wn); q[n + 'y'] = lerp(q[n + 'y'], 1.43 - Math.cos(a) * R, wn); q[n + 'z'] = lerp(q[n + 'z'], .05, wn); q['lok' + n] = lerp(q['lok' + n], .1, wn);
+    }
+    q.pal = lerp(q.pal, .12, wn); q.kp -= .03 * u; q.gp += .03 * u;
+  }
   // gest kierownika: wskazuje zawodnika, przywołuje go i pokazuje miejsce pod taśmą
   function gestZaproszenia(q) {
+    znakUstawieni(q, znak);
     if (!pelna || G.faza !== 'prezentacja') return;
     const t = G.tFazy;
     for (const z of toczenie) {
@@ -488,11 +516,12 @@ const Obsluga = (() => {
     if (!kier) return;
     for (const o of panie) if (o.siadaj > 0) { o.siadaj -= dt; if (o.siadaj <= 0) { o.cel = POZY.siedzi; o.siad = true; o.szybko = 4.5; } }
 
-    if (f === 'podTasma' && etap === 'pod' && t > .35) { etap = 'za'; const m = naStarcie(-4.0, 0); kier.idz([m], 1.65, q => { q.kierCel = m.przod; }); }
+    if (etap === 'pod' && (f === 'podTasma' || (f === 'prezentacja' && t > czas() - (ZNAK - .35)))) znak += dt;
+    if (f === 'podTasma' && etap === 'pod' && znak >= ZNAK) { etap = 'za'; const m = naStarcie(-4.0, 0); kier.idz([m], 1.65, q => { q.kierCel = m.przod; }); }
     if ((f === 'jazda' || f === 'meta') && etap !== 'poza' && t > .9) { etap = 'poza'; const m = miejsceKier(); kier.idz([naStarcie(-3.6, -TRK.HW + 1.2), naStarcie(-2.2, -TRK.HW - 1.3), m], 1.65, q => { q.kierCel = m.zewn; }); }
     // na kogo patrzą
     const lid = f === 'jazda' || f === 'meta' ? kolejnosc()[0] : null;
-    if (f === 'prezentacja' || !lid) kier.patrz = f === 'podTasma' ? Math.sin(t * 1.7) * .5 : 0; else kier.patrz = kier.rusza() ? 0 : kier.ku(lid.x, lid.z);
+    if (f === 'prezentacja' || !lid) kier.patrz = etap === 'pod' && znak > 0 ? Math.sin((znak - .15) * 4.2) * .55 : f === 'podTasma' ? Math.sin(t * 1.7) * .5 : 0; else kier.patrz = kier.rusza() ? 0 : kier.ku(lid.x, lid.z);
     for (const o of panie) o.patrz = lid && o.siad ? o.ku(lid.x, lid.z) * .8 : 0;
     const alarm = f === 'tasma';
     for (const o of wir) { o.cel = alarm ? POZY.macha : POZY.pilnuje; o.szybko = 5; o.patrz = lid ? o.ku(lid.x, lid.z) : Math.sin(o.t * .3 + o.los * 9) * .5; }
@@ -513,7 +542,7 @@ const Obsluga = (() => {
   function kamera(k) {
     if (!pelna) return false;
     const t = G.tFazy; let a, c, f;
-    if (t < 3.7) { const u = smooth(clamp(t / 3.7, 0, 1)); a = [lerp(11.5, 9.0, u), lerp(-3.4, 3.0, u), 1.9]; c = [0, lerp(-1.9, 1.7, u), 1.4]; f = 62; }        // panie z tablicami
+    if (t < 3.7) { const u = smooth(clamp(t / 3.7, 0, 1)); a = [lerp(-9.8, -7.8, u), lerp(-2.6, 1.3, u), 2.45]; c = [1.35, lerp(-.3, .5, u), 1.3]; f = 62; }     // panie z tablicami, widziane zza zawodników
     else if (t < 7.0) { const u = (t - 3.7) / 3.3; a = [lerp(3.6, 2.6, u), TRK.HW - .9, 1.65]; c = [-1.6, -1.2, .95]; f = 70; }                              // zaproszenie pod taśmę
     else { const u = smooth(clamp((t - 7.0) / 2.8, 0, 1)); a = [lerp(-9.5, -8.2, u), lerp(-2.2, -.6, u), lerp(2.5, 2.1, u)]; c = [1.5, 0, 1.0]; f = 74; }      // zza pleców zawodników
     const p = naStarcie(a[0], a[1]), q = naStarcie(c[0], c[1]); k.up.set(0, 1, 0); k.near = .28; k.position.set(p.x, a[2], p.z); k.lookAt(q.x, c[2], q.z); k.fov = fovZPoziomego(f); k.updateProjectionMatrix();
