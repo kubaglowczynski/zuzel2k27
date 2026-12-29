@@ -252,6 +252,12 @@ class Bike {
       const Tc = this.clutch * P.Tcap * dir;
       this.we += (Te - Tc) / P.Ie * dt;
       this.we = clamp(this.we, rpm2rad(700), rpm2rad(P.rpmMax * 1.18));
+      // Na postoju z wyciśniętym sprzęgłem silnik kręci tylko sobą: po odjęciu
+      // gazu obroty siadają szybko, więc manetką da się je „grzać" i dozować.
+      if (this.clutch < 0.02 && v < 1) {
+        const zejscie = 14 * (1 - this.thr) * clamp(this.rpm / 6000, 0, 1);
+        this.we = Math.max(this.we - zejscie / P.Ie * dt, rpm2rad(P.rpmIdle));
+      }
       Fdem = Tc * P.G / P.rW * 0.94;
       if (this.clutch < 0.02) Fdem = 0;
     }
@@ -427,7 +433,7 @@ const G = {
   faza: 'menu',           // menu | prezentacja | podTasma | zielone | jazda | meta | wynik
   t: 0, tFazy: 0, startT: 0, tasma: 0, tasmaCzas: 0,
   bikes: [], surf: null, kamera: 0, kamGracza: 0, kamOdwrocona: false, pauza: false, dzwiek: true, steerSm: 0, jasnosc: 0.58,
-  ostrzezenie: false, tknieto: false, wykluczeni: [],
+  ostrzezenie: false, podpStart: '', wykluczeni: [],
   najlepsza: null, klik: 0
 };
 
@@ -468,7 +474,10 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => { KL[e.code] = 0; });
-addEventListener('blur', () => { for (const k in KL) KL[k] = 0; });
+addEventListener('blur', () => {
+  for (const k in KL) KL[k] = 0;
+  if (G.gracz && G.gracz.stoi) G.gracz.trzyma = false;      // przełączenie okna to nie puszczenie sprzęgła
+});
 
 function wejscieGracza() {
   const gaz = (KL.KeyW || KL.ArrowUp || dotyk.gaz) ? 1 : 0;
@@ -1118,43 +1127,61 @@ function budujTasme(root) {
   // między polami startowymi nie stoi nic
   for (const lat of [-TRK.HW - 0.15, TRK.HW + 0.10]) {
     const p = fromTrack(s0, lat);
-    const s = rura(0.05, 0.07, 2.4, slupM, 8);
-    s.position.set(p.x, 1.2, p.z); s.castShadow = true; stale.add(s);
-    const czub = kula(0.08, slupM, 8); czub.position.set(p.x, 2.42, p.z); stale.add(czub);
+    const s = rura(0.05, 0.07, 3.2, slupM, 8);
+    s.position.set(p.x, 1.6, p.z); s.castShadow = true; stale.add(s);
+    const czub = kula(0.08, slupM, 8); czub.position.set(p.x, 3.22, p.z); stale.add(czub);
     const stopa = rura(0.17, 0.20, 0.10, slupM, 10); stopa.position.set(p.x, 0.05, p.z); stale.add(stopa);
   }
   root.add(stale);
-  // dwie gumy startowe
-  for (const yy of [0.0, 0.30]) {
-    const N = 40, pos = [];
+  // Dwie taśmy spięte sznurkami, górna w biało-czerwone pasy. Wszystko w jednej
+  // siatce; przy starcie przeliczamy tylko wysokości jej wierzchołków.
+  const N = 48, pos = [], uv = [], idx = [], wez = [];      // wez: [położenie 0..1, 0 górna / 1 dolna, przesunięcie w pionie]
+  const wierzch = (f, d, dy, ds, u, v) => { const p = fromTrack(s0 + ds, -TRK.HW + f * 2 * TRK.HW); pos.push(p.x, 0, p.z); uv.push(u, v); wez.push([f, d, dy]); return wez.length - 1; };
+  for (const [d, pol, ds] of [[0, 0.028, 0], [1, 0.014, 0.05]]) {
+    let a = -1, b = -1;
     for (let i = 0; i <= N; i++) {
-      const lat = -TRK.HW + i / N * 2 * TRK.HW;
-      const p = fromTrack(s0, lat);
-      pos.push(p.x, yy, p.z);
+      const c = wierzch(i / N, d, pol, ds, d ? 0.75 : i / N * 26, 0), e = wierzch(i / N, d, -pol, ds, d ? 0.75 : i / N * 26, 1);
+      if (i) idx.push(a, b, c, c, b, e);
+      a = c; b = e;
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf5f3ec }));
-    grp.add(l);
   }
-  // grubsza taśma jako pasek
-  const N = 48, pos = [], uv = [], idx = [];
-  for (let i = 0; i <= N; i++) {
-    const lat = -TRK.HW + i / N * 2 * TRK.HW, p = fromTrack(s0, lat);
-    pos.push(p.x, 0.045, p.z, p.x, -0.045, p.z);
-    uv.push(i / N * 20, 0, i / N * 20, 1);
+  for (let i = 1; i < 6; i++) {
+    const f = i / 6, w = 0.008 / TRK.HW, q = [wierzch(f - w, 0, 0, 0.02, 0.75, 0), wierzch(f + w, 0, 0, 0.02, 0.75, 0), wierzch(f - w, 1, 0, 0.04, 0.75, 1), wierzch(f + w, 1, 0, 0.04, 0.75, 1)];
+    idx.push(q[0], q[2], q[1], q[1], q[2], q[3]);
   }
-  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-  const gT = new THREE.BufferGeometry();
-  gT.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const gT = new THREE.BufferGeometry(), wys = new THREE.Float32BufferAttribute(pos, 3);
+  gT.setAttribute('position', wys);
   gT.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  gT.setIndex(idx); gT.computeVertexNormals();
+  const pr = fromTrack(s0, 0), norm = [];
+  for (let i = 0; i < wez.length; i++) norm.push(-pr.hx, 0, -pr.hz);
+  gT.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  gT.setIndex(idx);
   const cT = plotno(64, 16), xT = cT.getContext('2d');
   xT.fillStyle = '#f3f1e8'; xT.fillRect(0, 0, 64, 16);
-  xT.fillStyle = '#c8352b'; xT.fillRect(0, 0, 32, 16);
+  xT.fillStyle = '#9c150f'; xT.fillRect(0, 0, 32, 16);
   const tT = new THREE.CanvasTexture(cT); tT.wrapS = THREE.RepeatWrapping;
-  grp.add(new THREE.Mesh(gT, M({ map: tT, roughness: .9, side: THREE.DoubleSide })));
-  grp.position.y = 0.72;
+  const tasma = new THREE.Mesh(gT, M({ map: tT, roughness: .9, side: THREE.DoubleSide }));
+  tasma.frustumCulled = false; grp.add(tasma);
+  // wózki na słupkach, które wyrywają taśmę w górę
+  const wozM = M({ color: 0x4a5057, roughness: .6, metalness: .3 });
+  const wozki = [-TRK.HW - 0.02, TRK.HW - 0.02].map(lat => {
+    const p = fromTrack(s0, lat), w = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.09), wozM);
+    w.position.set(p.x, 0, p.z); w.rotation.y = Math.atan2(-p.hz, p.hx); grp.add(w); return w;
+  });
+  const DOL = [0.74, 0.40], GORA = [2.98, 2.64], ruch = t => smooth(clamp(t / 0.20, 0, 1));
+  // t: sekundy od zwolnienia taśmy, ujemne = zamknięta. Końce rwą pierwsze, środek
+  // idzie za nimi z opóźnieniem, a u góry całość chwilę drga.
+  grp.userData.ustaw = t => {
+    for (let i = 0; i < wez.length; i++) {
+      const [f, d, dy] = wez[i], brzuch = Math.sin(Math.PI * f), tl = t - 0.075 * brzuch - 0.012 * d;
+      let y = lerp(DOL[d], GORA[d], ruch(tl)) - 0.018 * brzuch;
+      if (tl > 0.12) y += 0.20 * brzuch * Math.exp(-4.5 * (tl - 0.12)) * Math.sin((tl - 0.12) * 24);
+      wys.setY(i, y + dy);
+    }
+    wys.needsUpdate = true;
+    for (const w of wozki) w.position.y = lerp(DOL[0], GORA[0], ruch(t)) - 0.17;
+  };
+  grp.userData.ustaw(-1);
   grp.userData.s0 = s0;          // pozycja taśmy, po której sprawdzamy zgodność z fizyką
   root.add(grp);
 
@@ -1600,6 +1627,7 @@ function budujMotocykl(z) {
   mot.add(new THREE.Mesh(new THREE.TubeGeometry(wyd, 26, 0.022 * K, 8, false), mChrom));
   const tlum = rura(0.075 * K, 0.070 * K, 0.48 * K, mSilnik, 12);
   tlum.rotation.x = Math.PI / 2; tlum.position.copy(Pm(-0.75, 0.27, 0.18)); mot.add(tlum);
+  const wylot = Pm(-1.02, 0.28, 0.18);
 
   // --- napęd i drobiazgi ---
   const zebP = rura(0.072 * K, 0.072 * K, 0.018 * K, mChrom, 14);
@@ -1748,7 +1776,7 @@ function budujMotocykl(z) {
   for (const gr of [tulow, glowa, CZ.dlon.L, CZ.dlon.P, CZ.but.L, CZ.but.P]) scalSiatki(gr, gr.children.slice(), { cien: true });
 
   root.traverse(o => { if (o.isMesh) { o.castShadow = !o.userData.bezCienia; o.receiveShadow = false; } });
-  root.userData = { przechyl, mot, przod, tyl, przodK, cz: CZ, rozmycie, plama, przodKy: przodK.position.y, przodKz: przodK.position.z };
+  root.userData = { przechyl, mot, przod, tyl, przodK, cz: CZ, rozmycie, plama, wylot, przodKy: przodK.position.y, przodKz: przodK.position.z };
   return root;
 }
 
@@ -1805,7 +1833,8 @@ const Roost = (() => {
   return {
     mesh: pts,
     ustawSkale(px) { mat.uniforms.skala.value = px; },
-    emituj(b, ile) {
+    // zryw: start spod taśmy — koło buksuje i strzela ziemią płasko do tyłu
+    emituj(b, ile, zryw) {
       const fx = Math.sin(b.psi + b.katW), fz = Math.cos(b.psi + b.katW);
       const lx = Math.cos(b.psi), lz = -Math.sin(b.psi);
       const bx = b.x - fx * 0.62, bz = b.z - fz * 0.62;
@@ -1822,6 +1851,11 @@ const Roost = (() => {
         vel[i * 3] = -fx * wyrzut - lx * bok * 1.6 + (Math.random() - .5) * 1.6;
         vel[i * 3 + 1] = 2.4 + Math.random() * 4.4 + v * 0.05;
         vel[i * 3 + 2] = -fz * wyrzut - lz * bok * 1.6 + (Math.random() - .5) * 1.6;
+        if (zryw) {
+          const w0 = 5 + Math.random() * 9, sk = (Math.random() - .5) * 1.8;
+          vel[i * 3] = -fx * w0 + lx * sk; vel[i * 3 + 1] = 0.6 + Math.random() * Math.random() * 4.2; vel[i * 3 + 2] = -fz * w0 + lz * sk;
+          pos[i * 3 + 1] = y0 + 0.05 + Math.random() * 0.08;
+        }
         zyc[i] = 0.55 + Math.random() * 0.75;
         const j = 0.5 + Math.random() * 0.6;
         col[i * 3] = 0.27 * j; col[i * 3 + 1] = 0.20 * j; col[i * 3 + 2] = 0.145 * j;
@@ -1865,11 +1899,13 @@ const Kurz = (() => {
   const pos = new Float32Array(N * 3), alf = new Float32Array(N), roz = new Float32Array(N);
   const vel = new Float32Array(N * 3), zyc = new Float32Array(N), zyc0 = new Float32Array(N);
   const r0 = new Float32Array(N), a0 = new Float32Array(N), gr0 = new Float32Array(N);
+  const dym = new Float32Array(N);          // 1 = spaliny z wydechu, 0 = pył z toru
   for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aAlfa', new THREE.BufferAttribute(alf, 1));
   geo.setAttribute('aRozm', new THREE.BufferAttribute(roz, 1));
   geo.setAttribute('aGrunt', new THREE.BufferAttribute(gr0, 1));
+  geo.setAttribute('aDym', new THREE.BufferAttribute(dym, 1));
   const c = plotno(64, 64), x = c.getContext('2d');
   // nieregularny kłąb zamiast idealnego koła
   for (let k = 0; k < 7; k++) {
@@ -1885,32 +1921,32 @@ const Kurz = (() => {
       skala: { value: 400 }
     }]),
     vertexShader: `
-      attribute float aAlfa; attribute float aRozm; attribute float aGrunt;
-      uniform float skala; varying float vAlfa; varying vec2 vWys;
+      attribute float aAlfa; attribute float aRozm; attribute float aGrunt; attribute float aDym;
+      uniform float skala; varying float vAlfa; varying vec2 vWys; varying float vDym;
       #include <fog_pars_vertex>
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         gl_PointSize = aRozm * skala / max(-mvPosition.z, 0.5);
         vAlfa = aAlfa * smoothstep(0.6, 3.0, -mvPosition.z);
-        vWys = vec2(position.y - aGrunt + aRozm * 0.5, aRozm);
+        vWys = vec2(position.y - aGrunt + aRozm * 0.5, aRozm); vDym = aDym;
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform sampler2D mapa; uniform vec3 barwa; varying float vAlfa; varying vec2 vWys;
+      uniform sampler2D mapa; uniform vec3 barwa; varying float vAlfa; varying vec2 vWys; varying float vDym;
       #include <fog_pars_fragment>
       void main() {
         // chmura zanika tuż nad ziemią — inaczej tor ucinał ją prostą krawędzią
         float a = texture2D(mapa, gl_PointCoord).a * vAlfa * smoothstep(0.02, 0.7, vWys.x - gl_PointCoord.y * vWys.y);
         if (a < 0.004) discard;
-        gl_FragColor = vec4(barwa, a);
+        gl_FragColor = vec4(mix(barwa, vec3(0.74, 0.78, 0.83), vDym), a);
         #include <fog_fragment>
       }`,
     transparent: true, depthWrite: false, fog: true
   });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false; pts.renderOrder = 2;
-  let kursor = 0;
+  let kursor = 0, ile = 0;                 // ile: przez ile sekund może jeszcze wisieć dym
   return {
     mesh: pts,
     // skala rozmiaru zależy od wysokości obrazu w pikselach i pola widzenia
@@ -1929,13 +1965,26 @@ const Kurz = (() => {
       vel[i * 3 + 1] = 0.25 + Math.random() * 0.5;
       vel[i * 3 + 2] = -fz * b.speed * 0.18 - Math.sin(b.psi) * bok;
       zyc[i] = zyc0[i] = 1.6 + Math.random() * 1.6;
-      r0[i] = 0.9 + Math.random() * 0.8;
+      r0[i] = 0.9 + Math.random() * 0.8; dym[i] = 0;
       a0[i] = Math.min(0.7, 0.32 + 0.45 * sila);
       roz[i] = r0[i]; alf[i] = 0;
     },
+    // spaliny: mały, jasny obłok z wylotu tłumika, który szybko rośnie i niknie
+    spaliny(b, p, gaz) {
+      const fx = Math.sin(b.psi), fz = Math.cos(b.psi), i = kursor = (kursor + 1) % N, w0 = 0.7 + 2.4 * gaz * Math.random();
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+      vel[i * 3] = b.u * fx * 0.3 - fx * w0 + (Math.random() - .5) * 0.4;
+      vel[i * 3 + 1] = 0.35 + Math.random() * 0.45;
+      vel[i * 3 + 2] = b.u * fz * 0.3 - fz * w0 + (Math.random() - .5) * 0.4;
+      zyc[i] = zyc0[i] = 0.8 + Math.random() * 0.7;
+      gr0[i] = p.y - 3; dym[i] = 1;                          // bez wygaszania przy ziemi
+      r0[i] = 0.24 + 0.12 * Math.random() + 0.12 * gaz; a0[i] = 0.34 + 0.46 * gaz;
+      roz[i] = r0[i]; alf[i] = 0; ile = Math.max(ile, 2);
+    },
     krok(dt) {
-      if (!Jakosc.p.kurz) { pts.visible = false; return; }
-      pts.visible = true;
+      // bez kurzu (niska jakość) siatka rysuje się tylko wtedy, gdy wisi w niej dym
+      if (!Jakosc.p.kurz && ile <= 0) { pts.visible = false; return; }
+      ile -= dt; pts.visible = true;
       const op = Math.pow(0.45, dt), opY = Math.pow(0.7, dt);
       for (let i = 0; i < N; i++) {
         if (zyc[i] <= 0) continue;
@@ -1945,13 +1994,14 @@ const Kurz = (() => {
         vel[i * 3] *= op; vel[i * 3 + 2] *= op; vel[i * 3 + 1] *= opY;
         pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
         // szybkie pojawienie się, długie rozwiewanie, a chmura w tym czasie rośnie
-        roz[i] = r0[i] * (1 + t * 2.4);
+        roz[i] = r0[i] * (1 + t * (dym[i] ? 4.2 : 2.4));
         alf[i] = a0[i] * (t < 0.1 ? t / 0.1 : (1 - t) / 0.9);
       }
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aAlfa.needsUpdate = true;
       geo.attributes.aRozm.needsUpdate = true;
       geo.attributes.aGrunt.needsUpdate = true;
+      geo.attributes.aDym.needsUpdate = true;
     }
   };
 })();
@@ -2151,6 +2201,10 @@ function gate(i) {
   return -TRK.HW + 1.5 + i * (uzyteczna / 3);
 }
 
+// Pod taśmą przednia opona stoi tuż przed nią. PRZOD_OPONY to odległość od środka
+// motocykla do czoła opony: gdy minie taśmę przed jej podniesieniem, bieg jest przerwany.
+const COFNIECIE = 1.25, PRZOD_OPONY = 1.13;
+
 function budujBieg() {
   zbudujSwiat();
   // usuń poprzednie modele
@@ -2192,13 +2246,14 @@ function budujBieg() {
     b.gracz = gracz; b.zaw = z; b.zaw2 = o.zaw2; b.kask = o.kask;
     b.numerMeczowy = o.numer; b.gospodarz = o.gospodarz; b.obs = o;
     b.reakcja = o.par.reakcja;
-    const p = fromTrack(TRK.START_S - 0.7, gate(o.pole));
+    const p = fromTrack(TRK.START_S - COFNIECIE, gate(o.pole));
     b.x = p.x; b.z = p.z; b.psi = Math.atan2(p.hx, p.hz);
     b.u = 0; b.w = 0; b.r = 0; b.clutch = 0; b.we = rpm2rad(P.rpmIdle);
     b.obrStartu = o.par.obrStartu;
     b.lap = -1; b.prog = raceProgress(toTrack(b.x, b.z).s); b.lapTimes = []; b.lastLapT = 0;
     b.aiT = 0; b.aiInp = { throttle: 0, steer: 0, clutch: true };
     b.katKola = 0; b.katPrzod = 0; b.punkty = 0; b.finished = false;
+    b.stoi = gracz; b.trzyma = false; b.stoiT = 0; b.ruszylT = undefined; b.zryw = 0.85 + 0.1 * (i % 4);
     const m = budujMotocykl({ kask: o.kask, kevlar: o.kevlar, pas: o.pas, numer: o.numer,
       nazwa: o.zaw2 ? o.zaw2.n : z.imie });
     // Zawodnik z modelu zastępuje ten z brył: chowamy bryły i wstawiamy klon.
@@ -2226,18 +2281,18 @@ function budujBieg() {
   });
   G.gracz = G.bikes.find(b => b.gracz) || G.bikes[0];
   kamStan.gotowa = false; G.steerSm = 0; G.sterI = 0; G.deltaSm = 0;
-  grpTasma.position.y = 0.72;
-  G.tasma = 0;
+  grpTasma.position.y = 0; grpTasma.userData.ustaw(-1);
+  G.tasma = 0; G.podpStart = '';
   G.t = 0; G.tFazy = 0;
-  G.najlepsza = null; G.tknieto = false; G.gazBezSprzegla = 0; G.podpowiedzSprzeglo = false;
+  G.najlepsza = null;
   G.trasaNaj = null; G.trasaBiez = new Float32Array(120); G.delta = null;
   el('tabela').hidden = (G.tryb === 'trening');
   el('swiatla').style.display = G.tryb === 'trening' ? 'none' : '';   // w treningu sędzia nie startuje
   el('telemetria').hidden = !(G.tryb === 'trening' && G.telem);
   if (G.tryb === 'trening') {
-    grpTasma.position.y = 4.2;                 // taśma podniesiona, sędzia nie czeka
+    grpTasma.userData.ustaw(9);                // taśma podniesiona, sędzia nie czeka
     G.startT = 0; faza('trening');
-    pokazKomunikat('TRENING', 'jedź kiedy chcesz — T telemetria, R powrót na linię', 2600);
+    pokazKomunikat('TRENING', 'ruszasz, kiedy chcesz — T telemetria, R powrót na linię', 2600);
   } else faza('prezentacja');
   // Po zakończeniu biegu kamera przechodzi na ujęcie telewizyjne pod ekran wyników.
   // Przy powtórce trzeba wrócić do widoku wybranego przez gracza, inaczej zostaje TV.
@@ -2250,13 +2305,14 @@ function faza(f) { G.faza = f; G.tFazy = 0; }
 // badać zachowanie na tej samej, stopniowo zmieniającej się nawierzchni
 function resetTreningu() {
   const b = G.gracz; if (!b) return;
-  const p = fromTrack(TRK.START_S - 0.7, gate(b.id));
+  const p = fromTrack(TRK.START_S - COFNIECIE, gate(b.id));
   b.x = p.x; b.z = p.z; b.psi = Math.atan2(p.hx, p.hz);
   b.u = 0; b.w = 0; b.r = 0; b.roll = 0; b.spin = 0; b.down = 0;
   b.clutch = 0; b.we = rpm2rad(P.rpmIdle); b.thr = 0; b.steer = 0;
   b.lap = -1; b._zer = false; b.lapTimes = []; b.lastLapT = G.t;
   b.prog = raceProgress(toTrack(b.x, b.z).s); b.startOceniony = undefined;
   b._su = undefined; b.fxPrev = 0; b.aiI = 0;
+  b.stoi = true; b.trzyma = false; b.stoiT = 0; b.ruszylT = undefined; b.gripMul = 1; b.gripDo = 0; G.podpStart = '';
   G.steerSm = 0; G.sterI = 0; G.deltaSm = 0; G.trasaBiez = new Float32Array(120); G.delta = null;
   kamStan.gotowa = false;
   pokazKomunikat('NA LINII', '', 1100);
@@ -2285,7 +2341,7 @@ let komTimer = null;
 function pokazKomunikat(txt, pod, ms) {
   const k = el('komunikat');
   k.innerHTML = txt + (pod ? `<small>${pod}</small>` : '');
-  k.classList.add('on');
+  k.classList.add('on'); k.classList.remove('podp');
   clearTimeout(komTimer);
   if (ms) komTimer = setTimeout(() => k.classList.remove('on'), ms);
 }
@@ -2344,32 +2400,62 @@ function asystaProwadzenia(b) {
 const DT = 1 / 200;
 let akumulator = 0;
 
+/* --- start ze sprzęgła ---
+   Spacja jest na linii i sprzęgłem, i hamulcem. Dopóki gracz jej nie wciśnie,
+   nie działa nawet gaz; dopóki trzyma, silnik kręci się na luzie; dopiero
+   puszczenie jej na obrotach rusza motocykl. Puszczona bez gazu nic nie robi. */
+const OBR_RUSZENIA = 3000;
+function naLinii(b, w) {
+  if (w.clutch) { b.trzyma = true; return true; }
+  const wolno = G.faza === 'podTasma' || G.faza === 'jazda' || G.faza === 'meta' || G.faza === 'trening';
+  if (b.trzyma && wolno && b.rpm > OBR_RUSZENIA) { b.stoi = false; b.trzyma = false; b.stoiT = 0; ukryjKomunikat(); return false; }
+  b.trzyma = false;
+  return true;
+}
+// Kto zatrzyma się na torze, też musi ruszyć ze sprzęgła.
+function pilnujPostoju(b, w, dt) {
+  if (b.stoi) { podpowiedzStartu(b); return; }
+  b.stoiT = b.speed < 0.5 && b.down <= 0 && !b.finished ? b.stoiT + dt : 0;
+  if (b.stoiT > 0.5) { b.stoi = true; b.trzyma = w.clutch; b.ruszylT = undefined; G.podpStart = ''; }
+}
+const NAZWA_SPRZEGLA = matchMedia('(pointer:coarse)').matches ? 'SPRZ' : 'SPACJĘ';
+function podpowiedzStartu(b) {
+  if (G.faza !== 'podTasma' && G.faza !== 'jazda' && !(G.faza === 'trening' && (b.trzyma || G.tFazy > 2.6))) return;
+  const bylo = G.podpStart, r = b.rpm;
+  let k;
+  if (!b.trzyma) k = 'sprzeglo';
+  else if (r > (bylo === 'duzo' ? 10300 : 11000)) k = 'duzo';
+  else if (r < (bylo === 'gaz' || bylo === 'sprzeglo' || !bylo ? 8500 : 6500)) k = 'gaz';
+  else k = G.faza === 'podTasma' ? 'czekaj' : 'pusc';
+  if (k === bylo) return;
+  G.podpStart = k;
+  const t = {
+    sprzeglo: ['TRZYMAJ ' + NAZWA_SPRZEGLA, 'sprzęgło i hamulec — bez niego nie ruszysz'],
+    gaz: ['DODAJ GAZU', 'trzymaj ' + NAZWA_SPRZEGLA + ' i wkręć silnik na zielone pole'],
+    duzo: ['ZA DUŻO OBROTÓW', 'odejmij gazu, bo koło zabuksuje'],
+    czekaj: ['CZEKAJ NA TAŚMĘ', 'pulsuj gazem, obroty na zielonym polu'],
+    pusc: ['PUŚĆ ' + NAZWA_SPRZEGLA, 'i trzymaj gaz']
+  }[k];
+  pokazKomunikat(t[0], t[1], 0);
+  el('komunikat').classList.add('podp');          // mniejszy i wyżej: ma nie zasłaniać taśmy
+}
+// Rywale grzeją silnik: krótkie szarpnięcia manetką, każdy w swoim rytmie,
+// a gdy taśma może pójść w każdej chwili — równe, wysokie obroty.
+function gazPodTasma(b, obroty) {
+  const fala = Math.max(0, Math.sin(G.t * (6.2 + b.id * 0.7) + b.id * 2.1));
+  const cisza = G.faza === 'podTasma' ? smooth(clamp((G.tFazy - 1.0) / 0.6, 0, 1)) : 0;
+  const cel = lerp(lerp(obroty * 0.55, obroty * 1.04, fala), obroty + 350 * (fala - 0.4), cisza);
+  return clamp(0.32 + (cel - b.rpm) / 1300, 0, 1);
+}
+
 function krokFizyki(dt) {
   const poz = POZIOMY[G.poziom];
   const wIn = wejscieGracza();
   for (const b of G.bikes) {
     let inp;
     if (b.gracz) {
-      if (G.faza === 'prezentacja' || G.faza === 'tasma') inp = { throttle: 0, steer: 0, clutch: true };
-      else if (G.faza === 'podTasma') {
-        // dopóki zawodnik nie sięgnie po sprzęgło, maszyna trzyma go pod taśmą;
-        // gdy już je wyciśnie — puszczenie za wcześnie oznacza przerwaną taśmę
-        if (wIn.clutch) G.tknieto = true;
-        // Dopóki zawodnik nie sięgnie po sprzęgło, NIE DZIAŁA TEŻ GAZ. Wcześniej
-        // gaz przechodził: dało się nakręcić silnik do oporu bez żadnego ryzyka
-        // taśmy, a po jej podniesieniu maszyna i tak dobrze ruszała — sprzęgło
-        // przestawało być do czegokolwiek potrzebne.
-        if (G.tknieto) inp = { throttle: wIn.throttle, steer: 0, clutch: wIn.clutch };
-        else {
-          inp = { throttle: 0, steer: 0, clutch: true };
-          // podpowiedź dla kogoś, kto trzyma sam gaz i nie rozumie, czemu nic się nie dzieje
-          G.gazBezSprzegla = wIn.throttle > 0.2 ? (G.gazBezSprzegla || 0) + dt : 0;
-          if (G.gazBezSprzegla > 0.8 && !G.podpowiedzSprzeglo) {
-            G.podpowiedzSprzeglo = true;
-            pokazKomunikat('SPRZĘGŁO', 'wyciśnij Spację i kręć silnik gazem', 2200);
-          }
-        }
-      }
+      if (b.stoi && naLinii(b, wIn)) inp = { throttle: b.trzyma ? wIn.throttle : 0, steer: 0, clutch: true };
+      else if (G.faza === 'podTasma') inp = { throttle: wIn.throttle, steer: 0, clutch: false };
       else {
         // kierownica narasta stopniowo — im dłużej trzymasz klawisz, tym większy skręt i przechył.
         // Zmiana strony i powrót do środka są szybsze niż dokładanie skrętu.
@@ -2415,10 +2501,17 @@ function krokFizyki(dt) {
       b.rideWeight = b.finished ? 0.4 : (wIn.ciezar ? -0.85 : clamp(0.42 + 0.48 * b.thr - b.spin * 0.9, -1, 1));
       if ((G.faza === 'jazda' || G.faza === 'trening') && b.startOceniony === undefined && !inp.clutch) {
         b.startOceniony = b.rpm;
+        // Obroty przy puszczeniu decydują, ile napędu trafi w tor przez pierwszą sekundę.
         const r = b.rpm;
-        if (r > 8500 && r < 10500) { b.gripMul = 1.07; b.gripDo = G.t + 1.3; pokazKomunikat('DOBRY START', '', 1400); }
-        else if (r <= 8500) pokazKomunikat('ZGAŚNIĘTY START', 'za mało obrotów', 1400);
-        else pokazKomunikat('PRZEPALONE KOŁO', 'za dużo obrotów', 1400);
+        if (r > 8500 && r < 10500) { b.gripMul = 1.07; b.gripDo = G.t + 1.3; b.zryw = 1.1; pokazKomunikat('DOBRY START', '', 1400); }
+        else if (r <= 8500) {
+          const q = clamp((r - 3000) / 5500, 0, 1);
+          b.gripMul = lerp(0.60, 0.95, q); b.gripDo = G.t + 0.9; b.zryw = lerp(0.35, 0.9, q);
+          pokazKomunikat('ZGAŚNIĘTY START', 'za mało obrotów', 1400);
+        } else {
+          b.gripMul = lerp(0.90, 0.78, clamp((r - 10500) / 2500, 0, 1)); b.gripDo = G.t + 0.9; b.zryw = 0.7;
+          pokazKomunikat('PRZEPALONE KOŁO', 'za dużo obrotów', 1400);
+        }
       }
       if (b.gripDo && G.t > b.gripDo) { b.gripMul = 1; b.gripDo = 0; }
     } else {
@@ -2430,16 +2523,19 @@ function krokFizyki(dt) {
           if (G.t - G.startT < b.reakcja) b.aiInp.clutch = true;
           else if (G.t - G.startT < b.reakcja + 0.35) b.aiInp.throttle = 1;
         } else if (G.faza === 'podTasma') {
-          b.aiInp = { throttle: 0.5 + 0.35 * Math.abs(Math.sin(G.t * 3.1 + b.id)), steer: 0, clutch: true };
-        } else b.aiInp = { throttle: 0, steer: 0, clutch: true };
+          b.aiInp = { throttle: gazPodTasma(b, b.obrStartu || 9500), steer: 0, clutch: true };
+        } else b.aiInp = { throttle: gazPodTasma(b, 4600), steer: 0, clutch: true };
       }
       inp = b.aiInp;
     }
     inp.launchRate = 3.1;
+    if (b.ruszylT === undefined && !inp.clutch) b.ruszylT = G.t;      // od tej chwili liczy się zryw
     b.step(dt, inp, G.surf, G.t);
+    if (inp.clutch && b.ruszylT === undefined) { b.u = 0; b.w = 0; b.r = 0; }   // na linii trzyma hamulec
+    if (b.gracz) pilnujPostoju(b, wIn, dt);
     sladMotocykla(b);
 
-    if (G.faza === 'podTasma' && dystansOdLinii(b) > 0.06) przerwijStart(b);
+    if (G.faza === 'podTasma' && dystansOdLinii(b) > -PRZOD_OPONY) przerwijStart(b);
 
     // Upadek kończy bieg dla tego zawodnika — nie wstaje, nie dojeżdża, nie punktuje.
     // Kto minął metę, ma wynik zaklepany — upadek na wybiegu już nic nie zabiera.
@@ -2602,6 +2698,7 @@ const Flagi = {
 };
 
 /* ======================= ANIMACJA MODELI ======================= */
+const _wylot = new THREE.Vector3();
 function aktualizujModele(dt) {
   for (const b of G.bikes) {
     const m = b.model, u = m.userData;
@@ -2616,7 +2713,25 @@ function aktualizujModele(dt) {
     // koła
     const obr = b.speed / P.rW * (1 + b.spin) * dt;
     b.katKola -= obr;
-    u.tyl.rotation.x = b.katKola;
+    // zryw spod taśmy: tylne koło buksuje, więc kręci się szybciej, niż motocykl jedzie
+    const odStartu = b.ruszylT === undefined ? 9 : G.t - b.ruszylT;
+    const zryw = b.down > 0 ? 0 : b.thr * clamp(odStartu / 0.08, 0, 1) * clamp((1.5 - odStartu) / 0.7, 0, 1);
+    b.katBuks = (b.katBuks || 0) - zryw * 26 * dt;
+    u.tyl.rotation.x = b.katKola + b.katBuks;
+    if (zryw > 0.05) {
+      b.grudki = Math.min(12, (b.grudki || 0) + dt * 210 * zryw * Jakosc.p.grudy);
+      const ile = Math.floor(b.grudki); b.grudki -= ile;
+      if (ile) Roost.emituj(b, ile, true);
+      if (Math.random() < dt * 14 * zryw) Kurz.emituj(b, 0.5);
+    }
+    // spaliny widać, gdy motocykl stoi albo dopiero rusza; potem ginie w nich pęd
+    if (b.speed < 9 && b.down <= 0 && !b.finished && !(b.zKasku && b.gracz)) {
+      b.dymT = (b.dymT || 0) + dt * (4 + 18 * b.thr) * (Jakosc.p.kurz ? 1 : 0.5);
+      if (b.dymT >= 1) {
+        b.dymT %= 1; u.mot.updateWorldMatrix(true, false);
+        Kurz.spaliny(b, _wylot.copy(u.wylot).applyMatrix4(u.mot.matrixWorld), b.thr);
+      }
+    }
     u.przodK.rotation.x = b.katKola * 0.98;
 
     ustawPostac(b, u.cz, u.mot, u.przechyl.rotation.z);
@@ -2850,24 +2965,21 @@ function aktualizujFaze(dt) {
         faza('podTasma');
         G.tasmaCzas = 1.5 + Math.random() * 2.0;
         swiatla('zielone');
-        pokazKomunikat('POD TAŚMĘ', 'trzymaj Spację — sprzęgło — i kręć silnik', 0);
+        G.podpStart = '';                 // od teraz prowadzą podpowiedzi startu
         Audio_.pyk(660, 0.18);
       }
       break;
     case 'podTasma':
       if (G.tFazy > G.tasmaCzas) {
-        faza('jazda'); G.startT = G.t; G.tasma = 1;
-        swiatla(null); ukryjKomunikat();
+        faza('jazda'); G.startT = G.t; G.tasma = 0.001;
+        swiatla(null); ukryjKomunikat(); G.podpStart = '';
         Audio_.pyk(1180, 0.12, 'sine');
       }
       break;
     case 'trening':
       break;
     case 'jazda': {
-      if (G.tasma > 0 && G.tasma < 1.6) {
-        G.tasma += dt * 4.2;
-        grpTasma.position.y = 0.72 + smooth(clamp(G.tasma - 1, 0, 1)) * 2.9;
-      }
+      if (G.tasma > 0 && G.tasma < 2) { G.tasma += dt; grpTasma.userData.ustaw(G.tasma); }
       const meta = G.bikes.filter(x => x.finished);
       if (meta.length > 0) { faza('meta'); }
       break;
@@ -3160,7 +3272,7 @@ function symulujBieg(m, nr) {
   const bikes = obs.map((o, i) => {
     const par = parametryZaw(o.zaw);
     const b = new Bike({ id: i, skill: par.skill, style: par.style, aggro: par.aggro, adapt: par.adapt, assist: 1 });
-    const p = fromTrack(TRK.START_S - 0.7, gate(o.pole));
+    const p = fromTrack(TRK.START_S - COFNIECIE, gate(o.pole));
     b.x = p.x; b.z = p.z; b.psi = Math.atan2(p.hx, p.hz);
     b.clutch = 0; b.we = rpm2rad(par.obrStartu);
     b.lap = -1; b.prog = raceProgress(toTrack(b.x, b.z).s); b.lapTimes = []; b.lastLapT = 0;

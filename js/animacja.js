@@ -7,7 +7,8 @@
    podstawie tego, co robi maszyna — dlatego ruch pasuje do każdej jazdy.
 
      spokoj   czeka przed startem, nogi na ziemi, rozgląda się
-     tasma    zwinięty nad kierownicą, łokcie wysoko, patrzy na taśmę
+     tasma    zwinięty nad kierownicą, łokcie wysoko, głowa odwrócona do słupka
+              taśmy po swojej stronie, prawa ręka grzeje manetkę
      start    puszcza sprzęgło, nogi wloką się po torze i szukają podnóżków
      prosta   siedzi z tyłu, ręce wyciągnięte
      wejscie  gaz zamknięty, lewa noga daleko w przód i do środka, głowa w łuk
@@ -74,7 +75,7 @@ const Animacja = (() => {
     let reszta = 1;
     const wez = (n, ile) => { const x = reszta * clamp(ile, 0, 1); w[n] += x; reszta -= x; };
     if (jedzie < 1) {
-      const gotow = G.faza === 'podTasma' || (G.faza === 'jazda' && !b.finished) ? 1 : 0;
+      const gotow = G.faza === 'podTasma' || b.trzyma || (G.faza === 'jazda' && !b.finished) ? 1 : 0;
       wez(gotow ? 'tasma' : 'spokoj', 1 - jedzie);
     }
     const luk = smooth(clamp((lean - 0.30) / 0.38, 0, 1)) * clamp((v - 7) / 6, 0, 1);
@@ -120,7 +121,12 @@ const Animacja = (() => {
     const stoi = w.spokoj + w.tasma;
     const doSkr = lezy ? b.steer : lerp(b.steer * (1 - 0.9 * stoi), clamp(slizgW * 0.92, -0.70, 0.70), kontra) + drzy
       + w.spokoj * 0.10 * Math.sin(t * 0.7 + a.faza);
-    const doUnies = lezy ? 0 : clamp(b.wheelie * 0.30 + 0.045 * w.wyjscie * a.gaz + 0.05 * w.start * a.gaz, 0, 0.26);
+    // Puszczone sprzęgło podrywa przód: koło idzie w górę i po chwili miękko opada.
+    // Jak wysoko — zależy od siły napędu, jakości startu i ciężaru ciała (Shift).
+    const odStartu = b.ruszylT === undefined ? 9 : G.t - b.ruszylT;
+    const poderwij = odStartu > 1.1 ? 0 : (odStartu < 0.14 ? smooth(odStartu / 0.14) : 1 - smooth(clamp((odStartu - 0.26) / 0.50, 0, 1))) *
+      clamp((b.fxPrev || 0) / 1300, 0, 1) * (0.125 * (b.zryw || 1) + (b.gracz && b.rideWeight < -0.5 ? 0.07 : 0));
+    const doUnies = lezy ? 0 : clamp(Math.max(b.wheelie * 0.30 * (odStartu < 1.5 ? 0.4 : 1), poderwij) + 0.045 * w.wyjscie * a.gaz + 0.02 * w.start * a.gaz, 0, 0.30);
     // widelec: hamowanie silnikiem go ugina, gaz odciąża, nierówności wprawiają w ruch
     const muld = G.surf && v > 3 ? clamp(G.surf.bump(b.s, b.lat), 0, 1) : 0;
     const telep = (Math.sin(b.katKola * 1.9 + a.faza) + 0.6 * Math.sin(b.katKola * 3.1)) * (0.004 + 0.016 * muld) * szyb;
@@ -142,13 +148,18 @@ const Animacja = (() => {
     // oddech i niecierpliwość pod taśmą
     cel.pochyl += (0.016 * Math.sin(t * 1.9 + a.faza)) * stoi + w.tasma * 0.030 * Math.sin(t * 3.1 + a.faza) * a.gaz;
     cel.bz += w.tasma * 0.012 * Math.sin(t * 2.3 + a.faza);
+    // grzanie manetki: prawy łokieć schodzi z gazem, a tułów lekko się napina
+    cel.lokP -= 0.45 * a.gaz * stoi; cel.pochyl += 0.035 * a.gaz * stoi;
     // widok z kasku: tułów nie może wejść przed obiektyw
     if (b.zKasku) { cel.pochyl = Math.min(cel.pochyl, 0.60); cel.bok *= 0.3; cel.bz = Math.min(cel.bz, -0.12); cel.by = Math.min(cel.by, 0.79); }
 
     // głowa: wzrok wyprzedza motocykl i biegnie wzdłuż toru
     let doPatrz = 0;
     if (stoi > 0.02) doPatrz += w.spokoj * 0.55 * Math.sin(t * 0.55 + a.faza) * clamp(1.6 * Math.abs(Math.sin(t * 0.31 + a.faza)) - 0.4, 0, 1)
-      + w.tasma * 0.10 * Math.sin(t * 0.9 + a.faza);
+      + w.tasma * 0.06 * Math.sin(t * 0.9 + a.faza);
+    // Pod taśmą dwaj z lewej patrzą w lewo, dwaj z prawej w prawo: na słupek, przy
+    // którym taśmę widać najwcześniej. Po puszczeniu sprzęgła wzrok wraca na tor.
+    if (b.ruszylT === undefined) { const bok = b.lat < 0 ? 1 : -1; doPatrz += w.tasma * 1.0 * bok; cel.skret += w.tasma * 0.07 * bok; }
     if (v > 2 && !lezy) {
       const p = trackPos(b.s + clamp(v * 0.65, 5, 17));
       doPatrz += clamp(angWrap(Math.atan2(p.hx, p.hz) - b.psi - a.katW), -0.75, 0.75) * (1 - stoi);
@@ -168,7 +179,9 @@ const Animacja = (() => {
       for (const k of POLA) sprezyna(a, k, cel[k], TEMPO[k] || 9, TLUM, dt);
       sprezyna(a, 'katW', doKat, 5.5, 0.9, dt);
       sprezyna(a, 'skr', clamp(doSkr, -0.72, 0.72), 17, 0.8, dt);
-      sprezyna(a, 'unies', doUnies, 9, 0.6, dt);
+      const wGorze = a.unies > 0.01;
+      sprezyna(a, 'unies', doUnies, poderwij > 0 ? 15 : 10, 0.72, dt);
+      if (wGorze && a.unies <= 0.01 && a.uniesV < -0.15) a.zawV -= a.uniesV * 0.5;       // koło siada: widelec dobija
       sprezyna(a, 'zaw', doZaw, 26, 0.45, dt);
       // tułów na siodle dobija na nierównościach z opóźnieniem
       sprezyna(a, 'pod', telep * 1.5 - (a.zaw - 0.016) * 0.35, 15, 0.35, dt);

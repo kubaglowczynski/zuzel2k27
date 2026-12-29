@@ -156,6 +156,24 @@ na początku pliku; najprostsze pokrętła to `tempo` (szybkość rywali), `nawy
 (jak mocno trzymają się ulubionej ścieżki) i `bledy`. Ten sam kod liczy biegi
 symulowane w meczu.
 
+### Start
+
+Spacja (na telefonie przycisk SPRZ) jest na linii sprzęgłem i hamulcem. Bez jej
+wciśnięcia nie działa nawet gaz, więc nie da się ruszyć. Trzymając ją, gracz
+pulsuje gazem i ustawia obroty; puszczenie rusza motocykl i podrywa przednie
+koło. Obroty w chwili puszczenia decydują o napędzie przez pierwszą sekundę:
+
+| obroty | start |
+|---|---|
+| poniżej 3000 | motocykl zostaje na linii |
+| 3000–8500 | „zgaśnięty”: im niżej, tym słabiej |
+| 8500–10500 | dobry, lekko lepszy od przeciętnego |
+| powyżej 10500 | „przepalone koło”: słabszy napęd |
+
+To samo dotyczy treningu i ruszania po zatrzymaniu na torze. Kto najedzie oponą
+na taśmę, zanim pójdzie w górę, przerywa bieg. Pod taśmą zawodnicy z dwóch
+wewnętrznych pól patrzą w lewo, a z dwóch zewnętrznych w prawo.
+
 ### Stadiony
 
 Szybki bieg i trening odbywają się na **torze głównym** (330 m, 15 m szerokości,
