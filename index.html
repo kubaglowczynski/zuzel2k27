@@ -148,12 +148,12 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
     <div class="sterowanie">
       <kbd>W</kbd> lub <kbd>↑</kbd> gaz &nbsp; <kbd>S</kbd> zamknięcie gazu &nbsp;
       <kbd>A</kbd><kbd>D</kbd> lub <kbd>←</kbd><kbd>→</kbd> kierownica &nbsp;
-      <kbd>Spacja</kbd> lub <kbd>Q</kbd> sprzęgło<br>
+      <kbd>Spacja</kbd> sprzęgło &nbsp; <kbd>Q</kbd> jazda na jednym kole<br>
       <kbd>Shift</kbd> ciężar do tyłu &nbsp; <kbd>C</kbd> kamera &nbsp; <kbd>R</kbd> powtórka &nbsp;
       <kbd>P</kbd> pauza &nbsp; <kbd>M</kbd> dźwięk &nbsp; <kbd>[</kbd><kbd>]</kbd> jasność &nbsp;
       <kbd>F</kbd> licznik klatek &nbsp; <kbd>N</kbd> model zawodnika<br>
       <span style="color:#7f8f9d">Kierownica narasta stopniowo — przytrzymaj klawisz, żeby dołożyć skrętu i przechyłu.
-      Jeśli klawiatura gubi kombinacje, użyj <kbd>↑</kbd> + <kbd>A</kbd><kbd>D</kbd> + <kbd>Q</kbd>.</span>
+      Jeśli klawiatura gubi kombinacje, steruj <kbd>↑</kbd> + <kbd>A</kbd><kbd>D</kbd>, a na starcie zamiast Spacji trzymaj <kbd>Q</kbd>.</span>
     </div>
   </div>
 
@@ -162,6 +162,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> przełączają poziom w locie.<br>
      Start: trzymaj <b>Spację</b> (sprzęgło i hamulec) i pulsuj gazem, żeby obroty stały na zielonym polu.
      Gdy taśma pójdzie w górę, puść Spację. Bez niej nie ruszysz, a przed taśmą sędzia zapali czerwone.<br>
+     Na prostej przytrzymaj <b>Q</b> i gaz, żeby jechać na tylnym kole. Skręca się wtedy słabo, więc puść je przed łukiem.<br>
      Łuk pokonuje się ślizgiem: przymknij gaz na wejściu, rzuć motocyklem do środka, a potem gazem trzymaj tył
      w poślizgu. Zamknięcie gazu w środku ślizgu prostuje motocykl i wynosi na bandę.</p>
  </div>
@@ -204,7 +205,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   <div id="pauza" class="zaslona" hidden><div><h2>Pauza</h2><p><kbd>P</kbd> wracasz do biegu &nbsp;·&nbsp; <kbd>R</kbd> powtórka &nbsp;·&nbsp; <kbd>Esc</kbd> menu</p></div></div>
   <div id="dotyk" class="dotyk" hidden>
     <button data-k="lewo">◀</button><button data-k="prawo">▶</button>
-    <button data-k="sprzeglo">SPRZ</button><button data-k="gaz">GAZ</button>
+    <button data-k="kolo">KOŁO</button><button data-k="sprzeglo">SPRZ</button><button data-k="gaz">GAZ</button>
   </div>
 </div>
 
@@ -381,7 +382,10 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   background:rgba(20,30,40,.62);border:1px solid rgba(140,165,185,.3);color:#dfe8ef;font:700 14px var(--disp)}
 .dotyk button:active{background:rgba(255,231,188,.34)}
 .dotyk [data-k=lewo]{left:14px}.dotyk [data-k=prawo]{left:100px}
-.dotyk [data-k=sprzeglo]{right:100px}.dotyk [data-k=gaz]{right:14px;background:rgba(31,190,74,.42)}
+.dotyk [data-k=sprzeglo]{right:100px}.dotyk [data-k=kolo]{left:14px;bottom:98px}
+/* na telefonie przyrządy ustępują miejsca przyciskom: obrotomierz musi być widać na starcie */
+.dotykowy #przyrzady{left:50%;right:auto;bottom:4px;transform:translateX(-50%) scale(.6);transform-origin:50% 100%}
+.dotykowy .czasy{bottom:100px}.dotyk [data-k=gaz]{right:14px;background:rgba(31,190,74,.42)}
 
 
 /* ---------- TRYB MECZU ---------- */

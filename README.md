@@ -174,6 +174,14 @@ To samo dotyczy treningu i ruszania po zatrzymaniu na torze. Kto najedzie oponą
 na taśmę, zanim pójdzie w górę, przerywa bieg. Pod taśmą zawodnicy z dwóch
 wewnętrznych pól patrzą w lewo, a z dwóch zewnętrznych w prawo.
 
+### Jazda na jednym kole
+
+Przytrzymane Q (na telefonie KOŁO) razem z gazem podnosi przednie koło. To popis,
+nie przewaga: gaz oddaje nieco mocy, a motocykl skręca dużo słabiej. Koło wraca na
+tor po puszczeniu Q, zamknięciu gazu, mocniejszym skręcie, w przechyle i przy
+kontakcie. Po lądowaniu gra podaje przejechaną drogę i czas. Na linii startu Q
+działa jak Spacja. Kąt i zachowanie są w `jazdaNaKole()` w `js/gra.js`.
+
 ### Stadiony
 
 Szybki bieg i trening odbywają się na **torze głównym** (330 m, 15 m szerokości,

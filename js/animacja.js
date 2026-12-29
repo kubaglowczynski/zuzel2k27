@@ -14,6 +14,7 @@
      wejscie  gaz zamknięty, lewa noga daleko w przód i do środka, głowa w łuk
      luk      głowa i lewy bark nad kierownicą, prawa noga wyciągnięta do tyłu
      wyjscie  unosi się z siodła i przenosi ciężar na tylne koło
+     kolo     jedzie na tylnym kole: cofnięty, ręce wyprostowane, wzrok na torze
      meta     prostuje się; zwycięzca unosi rękę
 
    Każda wielkość dochodzi do celu przez tłumioną sprężynę, więc ciało ma
@@ -38,6 +39,7 @@ const Animacja = (() => {
     wejscie: [0.06, 0.88, -0.12, 0.66, 0.20, 0.12, 0.08, 0.35, 0.45, 0.44, 0.42, 0.09, 1, -P_X, -0.18, 0.10, 0, 0.30, 0.10],
     luk:     [0.07, 0.92, -0.02, 0.98, 0.26, 0.00, 0.10, 0.75, 0.52, 0.38, 0.33, 0.09, 1, -P_X, -0.24, 0.10, 0, 0.34, 0.06],
     wyjscie: [0.02, 0.96, -0.19, 0.74, 0.06, 0.00, 0.04, 0.50, 0.45, 0.16, -0.06, 0.16, 0.25, -P_X, -0.20, 0.10, 0, 0.24, 0.10],
+    kolo:    [0.00, 0.93, -0.27, 0.70, 0.00, 0.00, 0.10, 0.20, 0.20, P_X, P_Z, 0.10, 0, -P_X, P_Z, 0.10, 0, 0.34, 0.34],
     meta:    [0.00, 0.885, -0.19, 0.46, 0.02, 0.00, 0.02, 0.15, 0.15, P_X, P_Z, 0.10, 0, -P_X, P_Z, 0.10, 0, 0.22, 0.20],
     upadek:  [0.02, 0.77, -0.17, 0.86, 0.07, 0.00, 0.20, 0.30, 0.30, P_X, P_Z, 0.10, 0, -P_X, P_Z, 0.10, 0, 0.20, 0.16]
   };
@@ -78,6 +80,7 @@ const Animacja = (() => {
       const gotow = G.faza === 'podTasma' || b.trzyma || (G.faza === 'jazda' && !b.finished) ? 1 : 0;
       wez(gotow ? 'tasma' : 'spokoj', 1 - jedzie);
     }
+    if (b.kolo > 0) wez('kolo', smooth(clamp(b.kolo / 0.32, 0, 1)));
     const luk = smooth(clamp((lean - 0.30) / 0.38, 0, 1)) * clamp((v - 7) / 6, 0, 1);
     a.pamLuk = Math.max(luk, a.pamLuk - dt * 0.75);
     if (luk > 0) {
@@ -138,6 +141,7 @@ const Animacja = (() => {
       let s = 0; for (const n of NAZWY) if (w[n]) s += w[n] * pozy[n][i];
       cel[POLA[i]] = s;
     }
+    cel.patrzY += 0.85 * (b.kolo || 0);                  // głowa zostaje w poziomie, choć maszyna staje dęba
     // przeciążenie: gaz odrzuca tułów do tyłu, hamowanie silnikiem kładzie na kierownicę
     cel.pochyl -= clamp(a.ax / 9, -1, 1) * 0.10;
     cel.bz -= clamp(a.ax / 9, -1, 1) * 0.025;
@@ -166,7 +170,7 @@ const Animacja = (() => {
     }
     const doPatrzR = lezy ? 0 : 0.62;                    // jaką część przechyłu odrabia szyja
 
-    const zwyc = b.finished && !lezy && v > 4 && Math.abs(b.roll) < 0.42 &&
+    const zwyc = b.finished && !(b.kolo > 0.05) && !lezy && v > 4 && Math.abs(b.roll) < 0.42 &&
       G.bikes.every(q => q === b || !q.finished || q.finishT >= b.finishT) ? 1 : 0;
 
     // przełączenie na widok z kasku to cięcie, więc i tułów zmienia pozę bez przejścia
@@ -179,6 +183,8 @@ const Animacja = (() => {
       for (const k of POLA) sprezyna(a, k, cel[k], TEMPO[k] || 9, TLUM, dt);
       sprezyna(a, 'katW', doKat, 5.5, 0.9, dt);
       sprezyna(a, 'skr', clamp(doSkr, -0.72, 0.72), 17, 0.8, dt);
+      if (a.kolo > 0.03 && !(b.kolo > 0.03)) a.zawV += 0.35;     // lądowanie po jeździe na kole
+      a.kolo = b.kolo || 0;
       const wGorze = a.unies > 0.01;
       sprezyna(a, 'unies', doUnies, poderwij > 0 ? 15 : 10, 0.72, dt);
       if (wGorze && a.unies <= 0.01 && a.uniesV < -0.15) a.zawV -= a.uniesV * 0.5;       // koło siada: widelec dobija
@@ -212,10 +218,11 @@ const Animacja = (() => {
     const luz = srodek - R_K * Math.sqrt(Math.max(0, 1 - oska * oska)) - R_O;         // przerwa opona–tor
     const luzT = (OS_Y0 - R_K) * Math.cos(fi) - R_O;
     const hP = roznica(b, 0.79), hT = roznica(b, TYL_Z);
-    const kat = clamp((luz - luzT - hP + hT) / cs / ROZSTAW, -0.14, 0.14) - Math.max(0, a.unies);
+    const kat = clamp((luz - luzT - hP + hT) / cs / ROZSTAW, -0.14, 0.14) - Math.max(0, a.unies, b.kolo || 0);
     const wib = b.speed < 3 ? 0.0011 + 0.0016 * a.gaz : 0.0007;                         // jednocylindrowy silnik trzęsie ramą
     u.mot.rotation.x = kat;
-    u.mot.position.set(wib * Math.sin(a.t * 113 + a.faza), TYL_Z * Math.sin(kat) + (hT - luzT) / cs + wib * Math.sin(a.t * 97), 0);
+    u.mot.position.set(wib * Math.sin(a.t * 113 + a.faza), TYL_Z * Math.sin(kat) + OS_Y0 * (1 - Math.cos(kat)) + (hT - luzT) / cs + wib * Math.sin(a.t * 97),
+      TYL_Z * (1 - Math.cos(kat)) - OS_Y0 * Math.sin(kat));       // obrót wokół osi tylnego koła, które stoi w miejscu
   }
 
   // Końcowa poza dla kości i brył: jedna na klatkę, wspólna tablica.

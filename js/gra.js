@@ -201,6 +201,7 @@ class Bike {
     this.lap = 0; this.prog = 0; this.total = 0; this.finished = false; this.finishT = 0;
     this.down = 0; this.downT = 0; this.contact = 0; this.lat = 0; this.s = 0;
     this.kozuchT = 0; this.wLuzie = 0;   // czas jazdy w kożuchu i wynikający z niego opór
+    this.kolo = 0; this.koloV = 0; this.koloT = 0; this.koloM = 0;   // jazda na jednym kole: kąt [rad], czas, droga
     this.lapTimes = []; this.lastLapT = 0; this.pos = 1; this.exclu = null;
     this.anim = null; this.katW = 0;      // stan animacji i dodatkowe ustawienie bokiem, tylko dla obrazu
     this.gLat = 0; this.dirtRate = 0; this.wheelSpinVis = 0; this.rideWeight = 0;
@@ -439,7 +440,7 @@ const G = {
 
 /* ======================= WEJŚCIE ======================= */
 const KL = {};
-const dotyk = { gaz: 0, lewo: 0, prawo: 0, sprzeglo: 0 };
+const dotyk = { gaz: 0, lewo: 0, prawo: 0, sprzeglo: 0, kolo: 0 };
 addEventListener('keydown', e => {
   if (e.repeat) return;
   KL[e.code] = 1;
@@ -487,7 +488,8 @@ function wejscieGracza() {
   return {
     throttle: stop ? 0 : gaz,
     steer: l - p,                        // + = w lewo (do wnętrza łuku)
-    clutch: !!(KL.Space || KL.KeyQ || dotyk.sprzeglo),   // Q na wypadek gubienia kombinacji przez klawiaturę
+    clutch: !!(KL.Space || dotyk.sprzeglo),
+    kolo: !!(KL.KeyQ || dotyk.kolo),     // jazda na jednym kole; na linii startu Q zastępuje Spację
     ciezar: (KL.ShiftLeft || KL.ShiftRight) ? -1 : 0
   };
 }
@@ -538,7 +540,8 @@ const Audio_ = (() => {
         s.g.gain.setTargetAtTime(b.down > 0 ? 0.02 : 0.055 * load, ctx.currentTime, 0.05);
         s.lp.frequency.setTargetAtTime(500 + 2600 * load + b.spin * 900, ctx.currentTime, 0.05);
       });
-      if (tlo) tlo.gain.setTargetAtTime(G.faza === 'jazda' ? 0.075 : 0.045, ctx.currentTime, 0.6);
+      const popis = G.gracz && G.gracz.kolo > 0.3;           // trybuny reagują na jazdę na kole
+      if (tlo) tlo.gain.setTargetAtTime(popis ? 0.15 : G.faza === 'jazda' ? 0.075 : 0.045, ctx.currentTime, popis ? 0.25 : 0.6);
     },
     pyk(freq, dur, typ) {
       if (!ctx) return;
@@ -2312,6 +2315,7 @@ function resetTreningu() {
   b.lap = -1; b._zer = false; b.lapTimes = []; b.lastLapT = G.t;
   b.prog = raceProgress(toTrack(b.x, b.z).s); b.startOceniony = undefined;
   b._su = undefined; b.fxPrev = 0; b.aiI = 0;
+  b.kolo = 0; b.koloV = 0; b.koloT = 0; b.koloM = 0;
   b.stoi = true; b.trzyma = false; b.stoiT = 0; b.ruszylT = undefined; b.gripMul = 1; b.gripDo = 0; G.podpStart = '';
   G.steerSm = 0; G.sterI = 0; G.deltaSm = 0; G.trasaBiez = new Float32Array(120); G.delta = null;
   kamStan.gotowa = false;
@@ -2406,17 +2410,48 @@ let akumulator = 0;
    puszczenie jej na obrotach rusza motocykl. Puszczona bez gazu nic nie robi. */
 const OBR_RUSZENIA = 3000;
 function naLinii(b, w) {
-  if (w.clutch) { b.trzyma = true; return true; }
+  // Q zastępuje Spację tylko temu, kto jej nie używa: puszczona Spacja z trzymanym
+  // Q to start od razu na tylne koło
+  if (w.clutch) b.spacja = true;
+  if (w.clutch || (w.kolo && !b.spacja)) { b.trzyma = true; return true; }
   const wolno = G.faza === 'podTasma' || G.faza === 'jazda' || G.faza === 'meta' || G.faza === 'trening';
-  if (b.trzyma && wolno && b.rpm > OBR_RUSZENIA) { b.stoi = false; b.trzyma = false; b.stoiT = 0; ukryjKomunikat(); return false; }
-  b.trzyma = false;
+  if (b.trzyma && wolno && b.rpm > OBR_RUSZENIA) { b.stoi = false; b.trzyma = false; b.spacja = false; b.stoiT = 0; ukryjKomunikat(); return false; }
+  b.trzyma = false; b.spacja = false;
   return true;
 }
 // Kto zatrzyma się na torze, też musi ruszyć ze sprzęgła.
 function pilnujPostoju(b, w, dt) {
   if (b.stoi) { podpowiedzStartu(b); return; }
   b.stoiT = b.speed < 0.5 && b.down <= 0 && !b.finished ? b.stoiT + dt : 0;
-  if (b.stoiT > 0.5) { b.stoi = true; b.trzyma = w.clutch; b.ruszylT = undefined; G.podpStart = ''; }
+  if (b.stoiT > 0.5) { b.stoi = true; b.trzyma = w.clutch || w.kolo; b.ruszylT = undefined; G.podpStart = ''; }
+}
+/* --- jazda na jednym kole (Q) ---
+   Popis, nie przewaga: gaz oddaje trochę mocy, a z kołem w górze motocykl słabo
+   skręca. Mocniejszy skręt, przechył, kontakt albo zamknięty gaz stawiają koło
+   na torze, więc przed łukiem wystarczy zacząć skręcać. */
+const KOLO_MAX = 0.60;                    // ok. 34°
+function jazdaNaKole(b, w, inp, dt) {
+  const gaz = clamp((b.thr - 0.25) / 0.35, 0, 1), prosto = 1 - smooth(clamp((Math.abs(G.steerSm) - 0.45) / 0.45, 0, 1));
+  const pion = 1 - smooth(clamp((Math.max(Math.abs(b.roll), Math.abs(b.slipAng) * 1.3) - 0.38) / 0.30, 0, 1));
+  const moze = w.kolo && !b.stoi && !inp.clutch && b.down <= 0 && b.contact < 0.5 && b.speed > 7;
+  const cel = moze ? KOLO_MAX * gaz * prosto * pion * (0.93 + 0.07 * Math.sin(G.t * 3.3)) : 0;
+  const tempo = cel > b.kolo ? 5.5 : 8.0;
+  b.koloV += (tempo * tempo * (cel - b.kolo) - 2 * 0.85 * tempo * b.koloV) * dt;
+  b.kolo += b.koloV * dt;
+  if (b.kolo < 0) { b.kolo = 0; b.koloV = 0; }
+  if (b.down > 0) { b.kolo = 0; b.koloV = 0; b.koloT = 0; b.koloM = 0; return; }
+  if (b.kolo > 0.15) { b.koloT += dt; b.koloM += b.speed * dt; }
+  else if (b.koloT > 0 && b.kolo < 0.04) {
+    if (b.koloT > 0.8) {
+      const m = Math.round(b.koloM), rekord = m > (G.rekordKola || 0);
+      if (rekord) G.rekordKola = m;
+      pokazKomunikat('NA JEDNYM KOLE', `${m} m · ${b.koloT.toFixed(1).replace('.', ',')} s` + (rekord ? ' — najdłużej do tej pory' : ''), 1500);
+      el('komunikat').classList.add('podp');
+    }
+    b.koloT = 0; b.koloM = 0;
+  }
+  const k = clamp(b.kolo / 0.35, 0, 1);
+  inp.throttle *= 1 - 0.08 * k;
 }
 const NAZWA_SPRZEGLA = matchMedia('(pointer:coarse)').matches ? 'SPRZ' : 'SPACJĘ';
 function podpowiedzStartu(b) {
@@ -2463,7 +2498,8 @@ function krokFizyki(dt) {
         const zmiana = cel !== 0 && G.steerSm !== 0 && Math.sign(cel) !== Math.sign(G.steerSm);
         const tempo = cel === 0 ? 6.0 : (zmiana ? 6.0 : 2.20);
         G.steerSm = clamp(G.steerSm + clamp(cel - G.steerSm, -tempo * dt, tempo * dt), -1, 1);
-        const krzywa = Math.sign(G.steerSm) * Math.pow(Math.abs(G.steerSm), 1.35);
+        const krzywa = Math.sign(G.steerSm) * Math.pow(Math.abs(G.steerSm), 1.35) *
+          (1 - 0.6 * clamp(b.kolo / 0.35, 0, 1));          // przednie koło w powietrzu nie skręca
 
         // STEROWANIE PRZEZ ZADANĄ PRĘDKOŚĆ KĄTOWĄ.
         // Klawisz nie ustawia kierownicy i nie zamawia siły na przodzie — mówi,
@@ -2528,6 +2564,7 @@ function krokFizyki(dt) {
       }
       inp = b.aiInp;
     }
+    if (b.gracz) jazdaNaKole(b, wIn, inp, dt);
     inp.launchRate = 3.1;
     if (b.ruszylT === undefined && !inp.clutch) b.ruszylT = G.t;      // od tej chwili liczy się zryw
     b.step(dt, inp, G.surf, G.t);
