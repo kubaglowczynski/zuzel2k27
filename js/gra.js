@@ -2478,7 +2478,7 @@ function podpowiedzStartu(b) {
 // a gdy taśma może pójść w każdej chwili — równe, wysokie obroty.
 function gazPodTasma(b, obroty) {
   const fala = Math.max(0, Math.sin(G.t * (6.2 + b.id * 0.7) + b.id * 2.1));
-  const cisza = G.faza === 'podTasma' ? smooth(clamp((G.tFazy - 1.0) / 0.6, 0, 1)) : 0;
+  const cisza = G.faza === 'podTasma' ? smooth(clamp((G.tFazy - 2.2) / 0.6, 0, 1)) : 0;
   const cel = lerp(lerp(obroty * 0.55, obroty * 1.04, fala), obroty + 350 * (fala - 0.4), cisza);
   return clamp(0.32 + (cel - b.rpm) / 1300, 0, 1);
 }
@@ -3000,7 +3000,7 @@ function aktualizujFaze(dt) {
     case 'prezentacja':
       if (G.tFazy > 2.6) {
         faza('podTasma');
-        G.tasmaCzas = 1.5 + Math.random() * 2.0;
+        G.tasmaCzas = 3 + Math.random() * 3;       // zielone światło pali się 3–6 s
         swiatla('zielone');
         G.podpStart = '';                 // od teraz prowadzą podpowiedzi startu
         Audio_.pyk(660, 0.18);
