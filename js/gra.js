@@ -202,6 +202,7 @@ class Bike {
     this.down = 0; this.downT = 0; this.contact = 0; this.lat = 0; this.s = 0;
     this.kozuchT = 0; this.wLuzie = 0;   // czas jazdy w kożuchu i wynikający z niego opór
     this.lapTimes = []; this.lastLapT = 0; this.pos = 1; this.exclu = null;
+    this.anim = null; this.katW = 0;      // stan animacji i dodatkowe ustawienie bokiem, tylko dla obrazu
     this.gLat = 0; this.dirtRate = 0; this.wheelSpinVis = 0; this.rideWeight = 0;
   }
   get speed() { return Math.hypot(this.u, this.w); }
@@ -1099,7 +1100,7 @@ function sladMotocykla(b) {
   // Ślad powstaje pod oponami, nie pod punktem odniesienia motocykla. Osie leżą
   // 0,672 m za nim i 0,812 m przed nim, więc w ślizgu — gdy oś maszyny jest
   // skręcona do kierunku jazdy — tylna opona rysuje wyraźnie z boku od środka.
-  const sx = Math.sin(b.psi), cz = Math.cos(b.psi);
+  const kat = b.psi + b.katW, sx = Math.sin(kat), cz = Math.cos(kat);     // tam, gdzie widać opony
   const sl = clamp(Math.abs(b.slipAng) / 0.7, 0, 1);
   const odcisk = (wx, wz, kluczU, kluczV, szer, krycie) => {
     const t = toTrack(wx, wz);
@@ -1819,7 +1820,7 @@ function budujMotocykl(z) {
   for (const gr of [tulow, glowa, CZ.dlon.L, CZ.dlon.P, CZ.but.L, CZ.but.P]) scalSiatki(gr, gr.children.slice(), { cien: true });
 
   root.traverse(o => { if (o.isMesh) { o.castShadow = !o.userData.bezCienia; o.receiveShadow = false; } });
-  root.userData = { przechyl, mot, przod, tyl, przodK, cz: CZ, rozmycie, plama };
+  root.userData = { przechyl, mot, przod, tyl, przodK, cz: CZ, rozmycie, plama, przodKy: przodK.position.y, przodKz: przodK.position.z };
   return root;
 }
 
@@ -1877,7 +1878,7 @@ const Roost = (() => {
     mesh: pts,
     ustawSkale(px) { mat.uniforms.skala.value = px; },
     emituj(b, ile) {
-      const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
+      const fx = Math.sin(b.psi + b.katW), fz = Math.cos(b.psi + b.katW);
       const lx = Math.cos(b.psi), lz = -Math.sin(b.psi);
       const bx = b.x - fx * 0.62, bz = b.z - fz * 0.62;
       const v = b.speed, y0 = surfaceY(b.s, b.lat);          // tor w łuku jest podniesiony
@@ -1989,7 +1990,7 @@ const Kurz = (() => {
     ustawSkale(px) { mat.uniforms.skala.value = px; },
     emituj(b, sila) {
       if (!Jakosc.p.kurz || Math.random() * N > Jakosc.p.kurz) return;
-      const fx = Math.sin(b.psi), fz = Math.cos(b.psi);
+      const fx = Math.sin(b.psi + b.katW), fz = Math.cos(b.psi + b.katW);
       const i = kursor = (kursor + 1) % N;
       pos[i * 3] = b.x - fx * 0.9 + (Math.random() - .5) * 0.6;
       gr0[i] = surfaceY(b.s, b.lat);
@@ -2147,7 +2148,7 @@ function kameraZKasku(b, odw) {
   mot.updateWorldMatrix(true, false);
   _pz.copy(U.zaczep).applyMatrix4(mot.matrixWorld);
   // w ślizgu wzrok idzie trochę w stronę jazdy, a nie tylko wzdłuż maszyny
-  const kat = b.psi + clamp(angWrap(kamStan.kurs - b.psi), -0.7, 0.7) * 0.35;
+  const os = b.psi + b.katW, kat = os + clamp(angWrap(kamStan.kurs - os), -0.9, 0.9) * 0.5;
   _pk.set(Math.sin(kat) * odw, 0, Math.cos(kat) * odw);
   // góra kadru: między pionem świata a osią motocykla, prostopadle do wzroku;
   // po upadku maszyna leży, więc zostajemy przy pionie
@@ -2163,6 +2164,7 @@ function kameraZKasku(b, odw) {
 // Kamera siedzi w głowie zawodnika, więc jego kask musi zniknąć z obrazu.
 function schowajKask(b, tak) {
   const u = b.model.userData, z = u.mot.userData.zaw3d;
+  b.zKasku = tak;
   // przy modelu 3D zawodnik z brył jest ukryty na stałe — jego kasku nie ruszamy
   if (z) { if (z.K.Head) z.K.Head.scale.setScalar(tak ? 0.001 : 1); } else u.cz.glowa.visible = !tak;
 }
@@ -2678,21 +2680,20 @@ function aktualizujModele(dt) {
   for (const b of G.bikes) {
     const m = b.model, u = m.userData;
     m.position.set(b.x, surfaceY(b.s, b.lat), b.z);
-    m.rotation.y = b.psi;
+    Animacja.krok(b, dt, G);
+    m.rotation.y = b.psi + b.katW;
     const przechyl = b.down > 0 ? clamp(b.roll, -0.5, 0.5) + Math.sign(b.roll || 1) * 1.05
       : b.roll * 0.86 - clamp(b.leanCmd || 0, -1, 1) * 0.07;   // przytrzymany skręt dokłada przechyłu
     u.przechyl.rotation.z += (przechyl - u.przechyl.rotation.z) * Math.min(1, dt * 12);
-    u.mot.position.y = b.down > 0 ? -0.22 : 0;
-    u.mot.rotation.x = -b.wheelie * 0.22;
+    Animacja.maszyna(b, u);
 
     // koła
     const obr = b.speed / P.rW * (1 + b.spin) * dt;
     b.katKola -= obr;
     u.tyl.rotation.x = b.katKola;
     u.przodK.rotation.x = b.katKola * 0.98;
-    u.przod.rotation.y = b.steer;
 
-    ustawPostac(b, u.cz, dt, u.mot);
+    ustawPostac(b, u.cz, u.mot, u.przechyl.rotation.z);
     m.visible = true;
 
     // rozmyte koła: tarcza pojawia się od ok. 25 km/h
@@ -2719,90 +2720,43 @@ function aktualizujModele(dt) {
 }
 
 /* --- pozycja zawodnika: liczona co klatkę ze stanu motocykla --- */
-function ustawPostac(b, C, dt, mot) {
-  const upadek = b.down > 0 ? 1 : 0;
-  const slide = clamp(Math.abs(b.slipAng) / 0.42, 0, 1) * (1 - upadek);
-  const lean = clamp(-b.roll, 0, 0.90) * (1 - upadek);
-  const w = clamp(b.rideWeight || 0, -1, 1);
-  const gaz = clamp(b.thr, 0, 1);
+function ustawPostac(b, C, mot, przechyl) {
+  // Punkty zaczepienia (biodra, tułów, manetki, stopy) liczy js/animacja.js;
+  // z tych samych korzysta zawodnik z modelu i zawodnik z brył.
+  const D = Animacja.poza(b, przechyl);
+  const z3 = mot && mot.userData ? mot.userData.zaw3d : null;
+  if (z3) { Zawodnik3D.pozuj(z3, mot, D); return; }
 
-  // biodra: pod gazem do przodu, w przechyle niżej i do wnętrza łuku
-  // punkty mocowania z nowego modelu: siodło 0.843, manetki (±0.343, 1.078, 0.518),
-  // podnóżek (±0.1225, 0.301, -0.154), oś skrętu (0, 0.791, 0.5425)
-  const hx = 0.090 * lean;
-  const hy = 0.870 - 0.160 * lean - 0.10 * upadek;
-  const hz = -0.170 + 0.045 * w;
-
-  // tułów: oś biodra -> kark
-  const TUL = 0.50;
-  const pochyl = 0.55 + 0.08 * gaz - 0.18 * clamp(-w, 0, 1) + 0.30 * upadek;
-  const bok = 0.07 + 0.20 * lean;
-  let ux = Math.sin(bok), uy = Math.cos(pochyl), uz = Math.sin(pochyl);
-  const nl = Math.hypot(ux, uy, uz); ux /= nl; uy /= nl; uz /= nl;
-  C.tulow.position.set(hx, hy, hz);
-  _kier.set(ux, uy, uz);
+  C.tulow.position.set(D.bx, D.by, D.bz);
+  _kier.set(D.ux, D.uy, D.uz);
   C.tulow.quaternion.setFromUnitVectors(OS_Y, _kier);
 
-  // głowa: trzymana poziomo, patrzy w łuk
-  const gd = TUL + 0.112;   // kask osadzony między barkami, nie na wyciągniętej szyi
-  C.glowa.position.set(hx + ux * gd, hy + uy * gd + 0.02, hz + uz * gd);
-  const patrz = clamp(b.r * 0.50 + slide * 0.30, -0.65, 0.65);
-  C.glowa.rotation.set(0.24 - 0.20 * gaz, patrz, -0.16 * lean);
+  const gd = 0.612;         // kask osadzony między barkami, nie na wyciągniętej szyi
+  C.glowa.position.set(D.bx + D.ux * gd, D.by + D.uy * gd + 0.02, D.bz + D.uz * gd);
+  C.glowa.rotation.set(D.gp, D.patrz, D.obr);
 
-  // ręce sięgają do manetek — te obracają się razem z kierownicą
-  const cs = Math.cos(b.steer), sn = Math.sin(b.steer);
-  const sy = hy + uy * 0.455, sz = hz + uz * 0.455;
-  const chwyty = [
-    { k: 'L', sx: hx + 0.136, gx: 0.343 * cs - 0.0245 * sn, gz: 0.5425 - 0.343 * sn - 0.0245 * cs, p: 1 },
-    { k: 'P', sx: hx - 0.136, gx: -0.343 * cs - 0.0245 * sn, gz: 0.5425 + 0.343 * sn - 0.0245 * cs, p: -1 }
-  ];
-  for (const c of chwyty) {
-    // biegun zgięcia skierowany do tyłu — łokcie przy tułowiu, nie rozstawione na boki
-    staw(c.sx, sy, sz, c.gx, 1.078, c.gz, 0.25, 0.25, c.p * 0.02, 0.30, -0.95);
-    const ex = _staw.x, ey = _staw.y, ez = _staw.z;
-    const dx = _cel.x, dy = _cel.y, dz = _cel.z;
-    ustawOgniwo(C.ramie[c.k], c.sx, sy, sz, ex, ey, ez);
-    ustawOgniwo(C.przedr[c.k], ex, ey, ez, dx, dy, dz);
-    C.lokiec[c.k].position.set(ex, ey, ez);
-    C.dlon[c.k].position.set(dx, dy, dz);
-    C.dlon[c.k].rotation.set(0, b.steer, 0);
+  const cT = Math.cos(D.skret) * 0.136, sT = Math.sin(D.skret) * 0.136;
+  for (const k of ['L', 'P']) {
+    const l = k === 'L', p = l ? 1 : -1;
+    const sx = D.brx + p * cT, sy = D.bry, sz = D.brz - p * sT;
+    staw(sx, sy, sz, l ? D.glx : D.gpx, l ? D.gly : D.gpy, l ? D.glz : D.gpz, 0.25, 0.25,
+      l ? D.elx : D.epx, l ? D.ely : D.epy, l ? D.elz : D.epz);
+    const ex = _staw.x, ey = _staw.y, ez = _staw.z, dx = _cel.x, dy = _cel.y, dz = _cel.z;
+    ustawOgniwo(C.ramie[k], sx, sy, sz, ex, ey, ez);
+    ustawOgniwo(C.przedr[k], ex, ey, ez, dx, dy, dz);
+    C.lokiec[k].position.set(ex, ey, ez);
+    C.dlon[k].position.set(dx, dy, dz);
+    C.dlon[k].rotation.set(l ? -1.4 * D.wiwat : 0, D.steer, 0);
   }
 
-  // prawa noga trzyma podnóżek, lewa wychodzi do ślizgu i sunie stalowym butem po torze
-  const xE = 0.24 + 0.12 * slide, zE = 0.18 + 0.16 * slide;
-  const yE = clamp(xE * Math.tan(lean) + 0.03, 0.03, 0.55);
-  const nogi = [
-    { k: 'P', hx: hx - 0.108, fx: -0.1225, fy: 0.301, fz: -0.154, px: -0.20, pz: 1.0, tx: -0.06, ty: -0.12 },
-    { k: 'L', hx: hx + 0.108, fx: lerp(0.1225, xE, slide), fy: lerp(0.301, yE, slide), fz: lerp(-0.154, zE, slide),
-      px: 0.20 + 0.26 * slide, pz: 1.0, tx: 0.10 + 0.24 * slide, ty: -0.30 + 0.16 * slide }
-  ];
-  for (const n of nogi) {
-    // kolana prowadzone do przodu, przy motocyklu — nie rozjeżdżają się na boki
-    staw(n.hx, hy - 0.02, hz - 0.03, n.fx, n.fy, n.fz, 0.43, 0.45, n.px, -0.12, n.pz);
-    const kx = _staw.x, ky = _staw.y, kz = _staw.z;
-    const ax = _cel.x, ay = _cel.y, az = _cel.z;
-    ustawOgniwo(C.udo[n.k], n.hx, hy - 0.02, hz - 0.03, kx, ky, kz);
-    ustawOgniwo(C.lydka[n.k], kx, ky, kz, ax, ay, az);
-    C.kolano[n.k].position.set(kx, ky, kz);
-    ustawOs(C.but[n.k], ax, ay, az, n.tx, n.ty, 1, kx - ax, ky - ay, kz - az);
-  }
-
-  // Zawodnik z modelu układany jest na TYCH SAMYCH punktach co ten z brył:
-  // biodra, kierunek tułowia, manetki i podnóżki. Dzięki temu reakcja na
-  // ślizg, przechył, gaz i upadek jest identyczna — zmienia się tylko bryła.
-  const z3 = mot && mot.userData ? mot.userData.zaw3d : null;
-  if (z3) {
-    const L = chwyty[0], P = chwyty[1];
-    const nP = nogi[0], nL = nogi[1];
-    Zawodnik3D.pozuj(z3, mot, {
-      bx: hx, by: hy, bz: hz,
-      ux, uy, uz,
-      glx: L.gx, gly: 1.078, glz: L.gz,
-      gpx: P.gx, gpy: 1.078, gpz: P.gz,
-      slx: nL.fx, sly: nL.fy, slz: nL.fz,
-      spx: nP.fx, spy: nP.fy, spz: nP.fz,
-      patrz, steer: b.steer
-    });
+  for (const k of ['P', 'L']) {
+    const l = k === 'L', hx = D.bx + (l ? 0.108 : -0.108), hy = D.by - 0.02, hz = D.bz - 0.03;
+    staw(hx, hy, hz, l ? D.slx : D.spx, l ? D.sly : D.spy, l ? D.slz : D.spz, 0.43, 0.45, l ? D.kolL : D.kolP, 0.25, 1.0);
+    const kx = _staw.x, ky = _staw.y, kz = _staw.z, ax = _cel.x, ay = _cel.y, az = _cel.z;
+    ustawOgniwo(C.udo[k], hx, hy, hz, kx, ky, kz);
+    ustawOgniwo(C.lydka[k], kx, ky, kz, ax, ay, az);
+    C.kolano[k].position.set(kx, ky, kz);
+    ustawOs(C.but[k], ax, ay, az, l ? D.tlx : D.tpx, l ? D.tly : D.tpy, 1, kx - ax, ky - ay, kz - az);
   }
 }
 
@@ -3850,7 +3804,7 @@ function cienieMotocykli(cx, cz) {
   const P = Jakosc.p;
   for (let i = 0; i < G.bikes.length; i++) {
     const b = G.bikes[i], c = _motory[i] || (_motory[i] = {});
-    c.x = b.x; c.z = b.z; c.psi = b.psi; c.przechyl = b.model.userData.przechyl.rotation.z; c.lezy = b.down > 0;
+    c.x = b.x; c.z = b.z; c.psi = b.psi + b.katW; c.przechyl = b.model.userData.przechyl.rotation.z; c.lezy = b.down > 0;
   }
   _motory.length = G.bikes.length;
   Swiatlo.Cienie.krok(_motory, _terenCienia, P.cienie ? { x: cx, z: cz, r: P.cienZasieg * 0.66 } : null);

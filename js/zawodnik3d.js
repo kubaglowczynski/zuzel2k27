@@ -131,8 +131,9 @@ function obrocDlon(z, strona, osRury) {
   obrocWSwiecie(dlon, osD, kat);
 }
 
-/* Zaciśnięcie palców. Osie lokalne kości palców są nieznane, więc sprawdzamy
-   oba znaki obrotu i zostawiamy ten, który zbliża opuszkę do nadgarstka. */
+/* Zaciśnięcie palców wokół osi kostek (od małego palca do wskazującego).
+   Lewa dłoń jest odbiciem prawej, więc zgina się w przeciwną stronę — sama
+   odległość opuszki od nadgarstka tego nie rozstrzyga, bo maleje w obie strony. */
 function zacisnij(z, strona) {
   const K = z.K;
   const dlon = K[strona + 'Hand'], wsk = K[strona + 'HandIndex1'], maly = K[strona + 'HandPinky1'];
@@ -145,18 +146,20 @@ function zacisnij(z, strona) {
     const czlony = [1, 2, 3].map(i => K[strona + 'Hand' + p + i]).filter(Boolean);
     const koniec = K[strona + 'Hand' + p + '4'] || czlony[czlony.length - 1];
     if (!czlony.length || !koniec) continue;
-    const kat = p === 'Thumb' ? 0.60 : 1.10;
+    const kat = (p === 'Thumb' ? 0.60 : 1.10) * (strona === 'Left' ? -1 : 1);
     koniec.updateWorldMatrix(true, false);
     const przed = new THREE.Vector3().setFromMatrixPosition(koniec.matrixWorld).distanceTo(nadgarstek);
     czlony.forEach(k => obrocWSwiecie(k, os, kat));
     koniec.updateWorldMatrix(true, false);
     const po = new THREE.Vector3().setFromMatrixPosition(koniec.matrixWorld).distanceTo(nadgarstek);
-    if (po > przed) czlony.forEach(k => obrocWSwiecie(k, os, -2 * kat));
+    if (p === 'Thumb' && po > przed) czlony.forEach(k => obrocWSwiecie(k, os, -2 * kat));
   }
 }
 
-/* ---------- pozowanie na podstawie punktów liczonych przez grę ---------- */
-const _cel1 = new THREE.Vector3(), _cel2 = new THREE.Vector3();
+/* ---------- pozowanie na podstawie punktów z js/animacja.js ---------- */
+const _cel1 = new THREE.Vector3(), _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3();
+const _oX = new THREE.Vector3(), _oY = new THREE.Vector3(), _oZ = new THREE.Vector3(), _os = new THREE.Vector3(), _uW = new THREE.Vector3();
+const _qM = new THREE.Quaternion();
 
 function pozujModel(z, rodzic, d) {
   const K = z.K, bones = z.siatka.skeleton.bones;
@@ -165,52 +168,78 @@ function pozujModel(z, rodzic, d) {
   // biodra na siodle — przesuwamy cały klon, bo obrót kręgosłupa ich nie rusza
   z.klon.position.set(0, 0, 0);
   rodzic.updateMatrixWorld(true);
-  const bioW = _cel1.setFromMatrixPosition(K.Hips.matrixWorld);
-  const bioL = rodzic.worldToLocal(bioW.clone());
-  z.klon.position.set(d.bx - bioL.x, d.by - bioL.y, d.bz - bioL.z);
+  rodzic.worldToLocal(_cel1.setFromMatrixPosition(K.Hips.matrixWorld));
+  z.klon.position.set(d.bx - _cel1.x, d.by - _cel1.y, d.bz - _cel1.z);
   rodzic.updateMatrixWorld(true);
 
-  const qM = rodzic.getWorldQuaternion(_q1).clone();
-  const doSwiata = (x, y, z2) => rodzic.localToWorld(new THREE.Vector3(x, y, z2));
+  rodzic.getWorldQuaternion(_qM);
+  const doSwiata = (v, x, y, z2) => rodzic.localToWorld(v.set(x, y, z2));
+  _oX.set(1, 0, 0).applyQuaternion(_qM); _oY.set(0, 1, 0).applyQuaternion(_qM); _oZ.set(0, 0, 1).applyQuaternion(_qM);
 
-  // tułów: obracamy kręgosłup z pionu na kierunek liczony przez grę
-  const spoczW = new THREE.Vector3(0, 1, 0).applyQuaternion(qM).normalize();
-  const celW = new THREE.Vector3(d.ux, d.uy, d.uz).applyQuaternion(qM).normalize();
-  const os = new THREE.Vector3().crossVectors(spoczW, celW);
-  if (os.lengthSq() > 1e-10) {
-    os.normalize();
-    const kat = Math.acos(Math.max(-1, Math.min(1, spoczW.dot(celW))));
-    obrocWSwiecie(K.Spine, os, kat * 0.40);
-    obrocWSwiecie(K.Spine1, os, kat * 0.34);
-    obrocWSwiecie(K.Spine2, os, kat * 0.26);
+  // tułów: miednica bierze część pochylenia, resztę rozkładają trzy kręgi
+  _uW.set(d.ux, d.uy, d.uz).applyQuaternion(_qM).normalize();
+  _os.crossVectors(_oY, _uW);
+  if (_os.lengthSq() > 1e-10) {
+    _os.normalize();
+    const kat = Math.acos(Math.max(-1, Math.min(1, _oY.dot(_uW))));
+    obrocWSwiecie(K.Hips, _os, kat * 0.42);
+    obrocWSwiecie(K.Spine, _os, kat * 0.24);
+    obrocWSwiecie(K.Spine1, _os, kat * 0.20);
+    obrocWSwiecie(K.Spine2, _os, kat * 0.14);
   }
-  // głowa uniesiona i skręcona w łuk
-  const osBok = new THREE.Vector3(1, 0, 0).applyQuaternion(qM).normalize();
-  obrocWSwiecie(K.Neck, osBok, -0.42);
-  obrocWSwiecie(K.Head, osBok, -0.30);
-  if (d.patrz) obrocWSwiecie(K.Head, new THREE.Vector3(0, 1, 0).applyQuaternion(qM), d.patrz);
+  if (Math.abs(d.skret) > 0.01) { obrocWSwiecie(K.Spine1, _uW, d.skret * 0.5); obrocWSwiecie(K.Spine2, _uW, d.skret * 0.5); }
 
   // barki lekko do przodu — dokładają zasięgu obu ramionom
-  const osPion = new THREE.Vector3(0, 1, 0).applyQuaternion(qM);
-  obrocWSwiecie(K.LeftShoulder, osPion, -0.20);
-  obrocWSwiecie(K.RightShoulder, osPion, 0.20);
+  obrocWSwiecie(K.LeftShoulder, _oY, -0.20);
+  obrocWSwiecie(K.RightShoulder, _oY, 0.20);
 
-  const biodraW = _cel2.setFromMatrixPosition(K.Hips.matrixWorld).clone();
-  const bLokL = doSwiata(d.bx + 0.70, d.by + 0.60, d.bz - 0.45);
-  const bLokP = doSwiata(d.bx - 0.70, d.by + 0.60, d.bz - 0.45);
-  const bKolL = doSwiata(d.bx + 0.55, d.by + 0.35, d.bz + 1.40);
-  const bKolP = doSwiata(d.bx - 0.55, d.by + 0.35, d.bz + 1.40);
-  void biodraW;
+  // Dłoń leży na manetce od góry, palcami do przodu i w dół, więc nadgarstek
+  // wypada kawałek za nią. Kierunek obraca się razem z kierownicą.
+  const kx = 0.80 * Math.sin(d.steer), ky = -0.60, kz = 0.80 * Math.cos(d.steer), DL = 0.075, trzyma = 1 - d.wiwat;
+  const nlx = d.glx - kx * DL * trzyma, nly = d.gly - ky * DL * trzyma, nlz = d.glz - kz * DL * trzyma;
+  const npx = d.gpx - kx * DL, npy = d.gpy - ky * DL, npz = d.gpz - kz * DL;
 
-  const chwytL = doSwiata(d.glx, d.gly, d.glz);
-  const chwytP = doSwiata(d.gpx, d.gpy, d.gpz);
-  ikDwie(K.LeftArm, K.LeftForeArm, K.LeftHand, chwytL, bLokL);
-  ikDwie(K.RightArm, K.RightForeArm, K.RightHand, chwytP, bLokP);
-  ikDwie(K.LeftUpLeg, K.LeftLeg, K.LeftFoot, doSwiata(d.slx, d.sly, d.slz), bKolL);
-  ikDwie(K.RightUpLeg, K.RightLeg, K.RightFoot, doSwiata(d.spx, d.spy, d.spz), bKolP);
+  // Kręgosłup wygina się w łuk, więc barki wypadają inaczej niż w rachunku
+  // z prostym tułowiem. Jeśli ręce nie sięgają manetek, tułów dochyla się resztą.
+  let dochyl = 0;
+  for (let i = 0; i < 2; i++) {
+    const dl = d.wiwat > 0.05 ? 0 : K.LeftArm.getWorldPosition(_p1).distanceTo(doSwiata(_p2, nlx, nly, nlz));
+    const dp = K.RightArm.getWorldPosition(_p1).distanceTo(doSwiata(_p2, npx, npy, npz));
+    const brak = Math.max(dl, dp) - 0.515;
+    if (brak <= 0) break;
+    const kat = Math.min(0.35, brak * 2.6);
+    obrocWSwiecie(K.Hips, _oX, kat); dochyl += kat;
+  }
+
+  // Głowa wraca do poziomu: szyja odrabia pochylenie i przechył tułowia,
+  // a wzrok idzie w stronę łuku. Szyja ma granicę, dalej już nie odegnie.
+  const wGore = Math.max(-1.15, d.gp - d.pochyl - dochyl);
+  obrocWSwiecie(K.Neck, _oX, wGore * 0.45);
+  obrocWSwiecie(K.Head, _oX, wGore * 0.55);
+  const obr = d.obr + d.bok;
+  if (Math.abs(obr) > 0.01) { obrocWSwiecie(K.Neck, _oZ, obr * 0.4); obrocWSwiecie(K.Head, _oZ, obr * 0.6); }
+  if (Math.abs(d.patrz) > 0.01) { obrocWSwiecie(K.Neck, _oY, d.patrz * 0.35); obrocWSwiecie(K.Head, _oY, d.patrz * 0.65); }
+
+  ikDwie(K.LeftArm, K.LeftForeArm, K.LeftHand, doSwiata(_p1, nlx, nly, nlz), doSwiata(_p2, d.brx + 0.17 + d.elx, d.bry + d.ely, d.brz + d.elz));
+  ikDwie(K.RightArm, K.RightForeArm, K.RightHand, doSwiata(_p1, npx, npy, npz), doSwiata(_p2, d.brx - 0.17 + d.epx, d.bry + d.epy, d.brz + d.epz));
+  ikDwie(K.LeftUpLeg, K.LeftLeg, K.LeftFoot, doSwiata(_p1, d.slx, d.sly, d.slz), doSwiata(_p2, d.bx + 0.10 + d.kolL, d.by + 0.25, d.bz + 1.1));
+  ikDwie(K.RightUpLeg, K.RightLeg, K.RightFoot, doSwiata(_p1, d.spx, d.spy, d.spz), doSwiata(_p2, d.bx - 0.10 + d.kolP, d.by + 0.25, d.bz + 1.1));
+
+  // stopy: palce do przodu, na torze równolegle do nawierzchni; model ma palce
+  // niżej od kostki, stąd dodatkowe opuszczenie
+  celujWzdluz(K.LeftFoot, d.tlx, d.tly - 0.36, d.tlz);
+  celujWzdluz(K.RightFoot, d.tpx, d.tpy - 0.36, d.tpz);
 
   // rura kierownicy obraca się razem ze skrętem, więc i dłonie za nią idą
-  const osRury = new THREE.Vector3(Math.cos(d.steer), 0, -Math.sin(d.steer)).applyQuaternion(qM).normalize();
-  obrocDlon(z, 'Left', osRury);
+  const osRury = _uW.set(Math.cos(d.steer), 0, -Math.sin(d.steer)).applyQuaternion(_qM).normalize();
+  if (d.wiwat < 0.3) celujWzdluz(K.LeftHand, kx, ky, kz);
+  celujWzdluz(K.RightHand, kx, ky, kz);
+  if (d.wiwat < 0.3) { obrocDlon(z, 'Left', osRury.negate()); osRury.negate(); }   // palec wskazujący zawsze od środka
   obrocDlon(z, 'Right', osRury);
+}
+function celujWzdluz(kosc, x, y, z2) {
+  if (!kosc) return;
+  _p1.set(x, y, z2).applyQuaternion(_qM);
+  kosc.updateWorldMatrix(true, false);
+  celujKosc(kosc, _p2.setFromMatrixPosition(kosc.matrixWorld).add(_p1));
 }

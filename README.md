@@ -10,6 +10,7 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/jakosc.js        poziomy grafiki i automatyczne dopasowanie do sprzętu
     js/swiatlo.js       oświetlenie, odbicia, cienie masztów, tonacja obrazu
     js/stadion.js       trybuny, bandy, dach, maszty, telebim, kibice, murawa
+    js/animacja.js      ruch zawodnika i motocykla: pozy, bezwładność, praca kół
     js/kevlar.js        malowanie kombinezonu na atlasie modelu
     modele/             siatka zawodnika (glTF) i tekstury
 
@@ -124,6 +125,17 @@ licznik klatek, bieżący poziom i liczbę wywołań rysowania.
 | zawodnik | z brył | model 3D | model 3D |
 | kibice | 2400 | 5200 | 7600 |
 | siatka nad bandą, kurz, snopy światła, rozmyte koła | — | tak | tak |
+
+### Jak rusza się zawodnik
+
+`js/animacja.js` nie odtwarza nagranych klipów, tylko miesza pozy odczytane
+z nagrania prawdziwego biegu (czekanie, pod taśmą, start, prosta, wejście
+w łuk, łuk, wyjście, meta) według tego, co robi maszyna. Każda część ciała
+dochodzi do pozy przez sprężynę, stąd bezwładność. Tablica `pozy` na początku
+pliku to liczby, które można śmiało zmieniać.
+
+To wyłącznie obraz: fizyka, czasy i zachowanie rywali się nie zmieniają.
+W łuku motocykl jest rysowany do 0,34 rad bardziej bokiem, niż liczy fizyka.
 
 ### Jak działa światło
 
