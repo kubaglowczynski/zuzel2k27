@@ -122,7 +122,9 @@ const Zuzlowiec = (() => {
       F.nalepka(x, 'SZPRYCHA', X(112), 130, 104, { kol: '#fff', znak: L }); F.nalepka(x, 'ZĄBEK', X(116), 188, 84, { kol: '#ff8a2a' }); F.nalepka(x, 'KRZEMIEŃ', X(118), 240, 92, { kol: '#fff' });
       const kx = X(155); x.fillStyle = L; x.fillRect(kx - 92, 348, 184, 196); x.fillStyle = B; x.fillRect(kx - 92, 362, 184, 168); x.fillStyle = '#15181e'; F.kolowy(x, kx, 418, 42); F.nalepka(x, 'OPONY ŻWIR', kx, 494, 140, { kol: '#15181e' });
       x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 3; for (const y of [386, 446, 510]) { x.beginPath(); x.moveTo(kx - 90, y); x.quadraticCurveTo(kx, y + 9, kx + 90, y); x.stroke(); }
-      F.nalepka(x, 'KAWA', kx, 600, 130, { kol: '#fff' });
+      wiel(A, [[X(66), 640], [X(-80), 640], [X(-70), 720], [X(50), 720]]); wiel(o.baza, [[0, 726], [620, 726], [620, 880], [0, 880]]); for (const q of [[[X(66), 640], [X(50), 722]], [[X(-80), 640], [X(-70), 722]], [[X(50), 722], [X(-70), 722]]]) linia(L, 6, q);
+      F.nalepka(x, 'SZPRYCHA', kx - m * 6, 668, 218, { kol: '#dfe6ee', kat: m * -Math.PI / 2 }); F.nalepka(x, 'ZĄBEK', kx - m * 58, 650, 150, { kol: L, kat: m * -Math.PI / 2 });
+      F.nalepka(x, 'KRZEMIEŃ', X(-8), 778, 120, { kol: '#fff' }); wiel('#0a0b0d', [[0, 828], [620, 828], [620, 880], [0, 880]]);
       wiel('#0c0d10', [[X(-250), 0], [X(-130), 0], [X(-150), 300], [X(-270), 300]]);        // wzmocnienie na siedzeniu
       F.brud(x, 620, 880, 330, .85, o.ziarno + (m > 0 ? 51 : 57), .15);
     });
@@ -133,17 +135,17 @@ const Zuzlowiec = (() => {
     });
     for (const k of ['bL', 'bP']) pole(k, 170, 290, () => {
       const m = k === 'bL' ? -1 : 1, X = a => 85 + m * a;
-      x.fillStyle = '#121316'; x.fillRect(0, 0, 170, 290);
-      wiel('#2c3036', [[X(-85), 0], [X(-30), 0], [X(-22), 128], [X(-85), 128]]);                       // skóra na łydce
-      wiel(A, [[X(2), 0], [X(66), 0], [X(60), 116], [X(14), 132]]); wiel(B, [[X(-6), 0], [X(4), 0], [X(16), 132], [X(6), 134]]); linia(L, 2, [[X(4), 0], [X(16), 132]]);
-      F.nalepka(x, 'ZĄBEK', X(36), 60, 74, { kol: kA, kat: m * -Math.PI / 2 });
-      for (const y of [24, 62, 100]) { x.fillStyle = '#0a0b0c'; x.fillRect(X(-10) - 42, y - 4, 84, 8); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(X(-10) - 42, y - 4.6, 84, 1.2); }
-      for (let i = 0; i < 6; i++) { x.fillStyle = '#08090a'; x.fillRect(0, 138 + i * 9, 170, 3.4); x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(0, 141.6 + i * 9, 170, 1.2); }   // przegub kostki
-      wiel('#454b53', [[X(44), 196], [X(-2), 214], [X(-4), 262], [X(85), 262], [X(85), 200]]); linia('rgba(0,0,0,.7)', 2.5, [[X(44), 196], [X(-2), 214], [X(-4), 262]]);          // nosek
-      wiel('#383d44', [[X(-85), 206], [X(-46), 212], [X(-42), 262], [X(-85), 262]]); linia('rgba(0,0,0,.7)', 2.5, [[X(-85), 206], [X(-46), 212], [X(-42), 262]]);               // zapiętek
-      F.nalepka(x, 'ŻWIR', X(-22), 238, 30, { kol: '#d8dade' });
-      x.fillStyle = '#4a3a2c'; x.fillRect(0, 262, 170, 28); x.fillStyle = '#15120f'; for (let i = 0; i < 24; i++) x.fillRect(i * 7.2, 274, 3, 16);
-      F.brud(x, 170, 290, 900, .50, o.ziarno + 70, .30); const g = x.createLinearGradient(0, 190, 0, 262); g.addColorStop(0, 'rgba(140,110,80,0)'); g.addColorStop(1, 'rgba(140,110,80,.30)'); x.fillStyle = g; x.fillRect(0, 190, 170, 72);
+      const Y = y => (17.5 - y) * 14.5;                                                 // centymetry nad torem -> kanwa
+      x.fillStyle = '#141518'; x.fillRect(0, 0, 170, 290);
+      wiel(B, [[X(-20), 0], [X(22), 0], [X(28), Y(7)], [X(6), Y(4.5)], [X(-12), Y(6)]]); F.nalepka(x, 'ŻWIR', X(4), Y(11.5), 34, { kol: '#15181e' });
+      for (const y of [13.6, 10.6, 7.6]) { x.fillStyle = '#0a0b0c'; x.fillRect(X(26) - 34, Y(y) - 11, 68, 20); x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(X(26) - 34, Y(y) - 12, 68, 2.4); x.fillStyle = '#b9bec4'; x.fillRect(X(20) - 5, Y(y) - 7, 10, 12); }
+      wiel('#3d4148', [[X(40), Y(5.6)], [X(14), Y(4.4)], [X(10), Y(1.4)], [X(85), Y(1.4)], [X(85), Y(5.6)]]); linia('rgba(0,0,0,.8)', 3, [[X(40), Y(5.6)], [X(14), Y(4.4)], [X(10), Y(1.4)]]);
+      wiel('#2b2e33', [[X(-85), Y(8)], [X(-34), Y(7)], [X(-22), Y(1.4)], [X(-85), Y(1.4)]]); linia('rgba(0,0,0,.8)', 3, [[X(-34), Y(7)], [X(-22), Y(1.4)]]);
+      x.strokeStyle = 'rgba(255,255,255,.18)'; x.setLineDash([4, 3]); x.lineWidth = 1.4; x.beginPath(); x.moveTo(X(-19), Y(1.8)); x.lineTo(X(-31), Y(6.6)); x.stroke(); x.beginPath(); x.moveTo(X(13), Y(1.8)); x.lineTo(X(17), Y(4)); x.lineTo(X(41), Y(5.1)); x.stroke(); x.setLineDash([]);
+      x.fillStyle = '#4c4034'; x.fillRect(0, Y(1.4), 170, 290); x.fillStyle = '#2a221b'; for (let i = 0; i < 22; i++) x.fillRect(i * 8, Y(.4), 3, 60);
+      // zaschnięty żużel od podeszwy w górę, nierówną granicą
+      for (let q = 0; q < 3; q++) { x.fillStyle = `rgba(${150 - q * 12},${124 - q * 12},${94 - q * 10},.34)`; x.beginPath(); x.moveTo(0, 290); for (let i = 0; i <= 17; i++) x.lineTo(i * 10, Y(2.6 + q * .9 + 1.6 * Math.sin(i * 1.9 + q * 2) * Math.sin(i * .7 + q))); x.lineTo(170, 290); x.fill(); }
+      F.brud(x, 170, 290, 900, .8, o.ziarno + 70, .15);
     });
     pole('szyja', 300, 40, () => { x.fillStyle = '#101216'; x.fillRect(0, 0, 300, 40); });
     x.fillStyle = '#c3c8cd'; x.fillRect(.6145 * R, .972 * R, .024 * R, .028 * R);

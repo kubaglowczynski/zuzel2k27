@@ -47,7 +47,7 @@ const Animacja = (() => {
   /* Punkty, których trzyma się zawodnik. Domyślne pasują do obecnego motocykla;
      nowy model podaje własne przez ustawKotwy (js/motocykl.js).
      but — o ile grubsza jest podeszwa, palce — o ile stopa ma stać bardziej płasko. */
-  const KT = { podX: P_X, podY: P_Y, podZ: P_Z, chwX: 0.312, chwY: 1.078, chwZ: -0.0245, but: 0, palce: 0 };
+  const KT = { podX: P_X, podY: P_Y, podZ: P_Z, chwX: 0.312, chwY: 1.078, chwZ: -0.0245, but: 0, palce: 0, os: 0.336 };   // os: wysokość osi kół, czyli promień koła
   function ustawKotwy(k) {
     for (const n of NAZWY) for (const [ix, iz, zn] of [[9, 10, 1], [13, 14, -1]]) {
       const q = pozy[n]; if (q[ix] !== zn * KT.podX) continue;            // tylko stopy stojące na podnóżku
@@ -213,7 +213,7 @@ const Animacja = (() => {
   /* Ustawienie motocykla na torze. Skręcone koło w przechylonej maszynie
      odrywałoby się od ziemi o kilka centymetrów, więc przód schodzi tak nisko,
      żeby opona dotykała toru; uniesienie koła dodaje się dopiero do tego. */
-  const OSF_Z = 0.5425, WYS_Z = 0.2695, OS_Y0 = 0.336, R_K = 0.301, R_O = 0.035, TYL_Z = -0.672, ROZSTAW = 1.484;
+  const OSF_Z = 0.5425, WYS_Z = 0.2695, R_O = 0.035, TYL_Z = -0.672, ROZSTAW = 1.484;
   // o ile tor pod kołem leży wyżej niż pod środkiem motocykla: maszyna ustawiona
   // bokiem na pochylonym łuku ma koła na różnych wysokościach
   function roznica(b, wzdluz) {
@@ -221,7 +221,7 @@ const Animacja = (() => {
     return surfaceY(b.s, b.lat + wzdluz * (Math.cos(k) * p.hx - Math.sin(k) * p.hz)) - surfaceY(b.s, b.lat);
   }
   function maszyna(b, u) {
-    const a = b.anim, fi = u.przechyl.rotation.z, cs = Math.max(0.5, Math.cos(fi)), sn = Math.sin(fi);
+    const OS_Y0 = KT.os, R_K = OS_Y0 - R_O, a = b.anim, fi = u.przechyl.rotation.z, cs = Math.max(0.5, Math.cos(fi)), sn = Math.sin(fi);
     u.przod.rotation.y = a.skr;
     u.przodK.position.set(0, u.przodKy + a.zaw * 0.857, u.przodKz - a.zaw * 0.514);   // wzdłuż goleni
     if (b.down > 0) { u.mot.position.set(0, -0.22, 0); u.mot.rotation.x = 0; return; }

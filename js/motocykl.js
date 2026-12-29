@@ -174,7 +174,7 @@ class Bryla {
     for (let i = 0; i < this.ile; i++) {
       const x = this.p[i * 3], y = this.p[i * 3 + 1] + (dy || 0), z = this.p[i * 3 + 2];
       const sz = 0.5 + 0.25 * Math.sin(x * 61 + z * 37) + 0.25 * Math.sin(y * 83 - z * 53 + x * 29);
-      const k = Math.min(0.62, Math.max(0, (0.62 - y) / 0.62) * ile * sz * sz * 2.2);
+      const k = Math.min(0.62, Math.max(0, (0.62 - y) / 0.62) * ile * sz * sz * 2.2) * (this.czyste && i >= this.czyste[0] && i < this.czyste[1] ? .12 : 1);
       for (let c = 0; c < 3; c++) this.c[i * 3 + c] += (B[c] - this.c[i * 3 + c]) * k;
       this.r[i * 2] += (0.92 - this.r[i * 2]) * k; this.r[i * 2 + 1] *= 1 - k;
     }
@@ -188,9 +188,9 @@ const krz = P => t => { if (t <= P[0][0]) return P[0][1]; for (let i = 1; i < P.
 
 const Motocykl = (() => {
   const OSKR = [0, 0.791, 0.5425];                         // oś skrętu
-  const OS_T = [0, 0.336, -0.672], OS_P = [0, 0.336, 0.812];
+  const OS = 0.385, OS_T = [0, OS, -0.672], OS_P = [0, OS, 0.812];      // koła 23-calowe: duże i wąskie
   // punkty, których trzyma się zawodnik (kostka nad podnóżkiem, środek manetki)
-  const KOTWY = { podX: 0.165, podY: 0.372, podZ: -0.250, chwX: 0.350, chwY: 1.075, chwZ: -0.075, but: 0.05, palce: 0.24, wylot: [-0.17, 0.215, -0.86],
+  const KOTWY = { podX: 0.165, podY: 0.372, podZ: -0.250, chwX: 0.350, chwY: 1.070, chwZ: -0.115, os: 0.385, but: 0.05, palce: 0.24, wylot: [-0.17, 0.215, -0.86],
     // pozy pod nową maszynę: w ślizgu wyprostowane plecy i wyciągnięte ręce, prawa noga prosta na podnóżku
     pozy: { luk: { bx: 0.03, by: 0.985, bz: -0.20, pochyl: 0.40, bok: 0.00, skret: -0.42, lokL: 0.45, lokP: 0.10, lx: 0.43, lz: 0.36 }, wejscie: { by: 0.96, bz: -0.18, pochyl: 0.40, bok: 0.03, skret: -0.36, lokP: 0.10 }, prosta: { by: 0.90, bz: -0.22 }, kolo: { by: 0.95 }, meta: { by: 0.90 } } };
 
@@ -237,11 +237,11 @@ const Motocykl = (() => {
     pole('oslona', 560, 260, (x) => {
       const g = x.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, F.jasniej(o.akcent, .12)); g.addColorStop(1, F.ciemniej(o.akcent, .72)); x.fillStyle = g; x.fillRect(0, 0, 560, 260);
       const k = F.kontrast(o.akcent);
-      x.fillStyle = k; F.kolowy(x, 280, 62, 27); F.tekst(x, 'ŻWIR', 280, 128, 74, k, 800); F.tekst(x, 'OPONY ŻUŻLOWE', 280, 180, 23, k, 700);
-      F.tekst(x, 'METANOL', 112, 92, 25, k, 700); F.tekst(x, 'KRZEMIEŃ', 448, 92, 25, k, 700);
+      x.fillStyle = k; F.kolowy(x, 280, 46, 27); F.tekst(x, 'ŻWIR', 280, 116, 82, k, 800); F.tekst(x, 'OPONY ŻUŻLOWE', 280, 170, 24, k, 700);
+      x.fillStyle = 'rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(0, 40); x.lineTo(150, 60); x.lineTo(110, 150); x.lineTo(0, 110); x.fill(); x.beginPath(); x.moveTo(560, 40); x.lineTo(410, 60); x.lineTo(450, 150); x.lineTo(560, 110); x.fill();
       F.brud(x, 560, 260, 60, .5, o.ziarno + 21);
     });
-    pole('widly', 200, 280, (x) => { x.fillStyle = F.ciemniej(o.akcent, .45); x.fillRect(0, 0, 200, 280); F.nalepka(x, 'SZPRYCHA', 100, 60, 150, { kol: '#fff' }); F.tekst(x, String(o.numer), 100, 165, 120, '#fff', 800); F.brud(x, 200, 280, 60, .8, o.ziarno + 5); });
+    pole('widly', 200, 280, (x) => { x.fillStyle = F.ciemniej(o.akcent, .45); x.fillRect(0, 0, 200, 280); F.nalepka(x, 'SZPRYCHA', 100, 98, 104, { kol: '#fff' }); F.brud(x, 200, 280, 60, .8, o.ziarno + 5); });
     for (const k of ['blotT', 'blotP']) pole(k, 140, 560, (x) => { x.fillStyle = o.akcent; x.fillRect(0, 0, 140, 560); x.fillStyle = '#f4f4f2'; x.fillRect(16, 0, 5, 560); x.fillRect(119, 0, 5, 560); F.brud(x, 140, 560, 160, .9, o.ziarno + 13); });
     pole('gora', 300, 300, (x) => { x.fillStyle = o.baza; x.fillRect(0, 0, 300, 300); x.fillStyle = o.akcent; x.fillRect(120, 0, 60, 300); F.brud(x, 300, 300, 40, .4, o.ziarno + 17); });
     pole('siodlo', 300, 100, (x) => { x.fillStyle = o.akcent; x.fillRect(0, 0, 300, 100); F.nalepka(x, 'ZĄBEK', 90, 55, 110, { kol: F.kontrast(o.akcent) }); F.brud(x, 300, 100, 40, .6, o.ziarno + 19); });
@@ -252,13 +252,13 @@ const Motocykl = (() => {
 
   /* ---- koło ---- */
   function kolo(B, tyl, mt) {
-    const R = 0.334, szer = tyl ? 0.046 : 0.037, r0 = 0.262, os = [1, 0, 0];
+    const R = OS - 0.002, szer = tyl ? 0.045 : 0.036, r0 = 0.306, os = [1, 0, 0];
     // opona: przekrój beczułkowaty
     const N = tyl ? 40 : 40, K = 10;
     B.pow(N, K, (u, v) => { const t = u * Math.PI * 2, a = (v - 0.5) * Math.PI * 1.32, x = szer * Math.sin(a) * 1.02, r = r0 + 0.010 + (R - 0.018 - r0) * Math.pow(Math.max(0, Math.cos(a * 0.74)), 0.62); return [x, r * Math.cos(t), r * Math.sin(t)]; },
       (u, v) => Math.abs(v - 0.5) < 0.28 ? mt.gumaP : mt.guma, { odwroc: false, ao: (u, v) => Math.abs(v - 0.5) < 0.28 ? 0.62 : 1 });
     // klocki bieżnika: środek na przemian parami i pojedynczo, barki skośnie
-    const n = tyl ? 34 : 40, kl = (t, x, w, d, h, skos) => {
+    const n = tyl ? 40 : 46, kl = (t, x, w, d, h, skos) => {
       const c = Math.cos(t), s = Math.sin(t), nach = x / szer * 0.55, r = R - 0.015 - Math.abs(x) * Math.abs(nach) * 0.62;
       const cn = Math.cos(nach), sn = Math.sin(nach), rad = [sn, cn * c, cn * s], bok = [cn, -sn * c, -sn * s], obw = [0, -s, c];
       const so = Math.sin(skos), co = Math.cos(skos), e1 = bok.map((v, i) => v * co + obw[i] * so), e2 = obw.map((v, i) => v * co - bok[i] * so);
@@ -272,7 +272,7 @@ const Motocykl = (() => {
       for (let i = 0; i < tr.length; i += 3) sg ? B.i.push(b + tr[i], b + tr[i + 1], b + tr[i + 2]) : B.i.push(b + tr[i], b + tr[i + 2], b + tr[i + 1]);
     };
     for (let i = 0; i < n; i++) {
-      const t = i / n * Math.PI * 2, d = 0.030, q = Math.PI / n;
+      const t = i / n * Math.PI * 2, d = 0.028, q = Math.PI / n;
       if (i % 2) { kl(t, 0.0115, 0.017, d, 0.013, 0.12); kl(t, -0.0115, 0.017, d, 0.013, -0.12); } else kl(t, 0, 0.026, d * 0.85, 0.013, 0);
       for (const s of [-1, 1]) kl(t + q * (i % 2 ? 0 : 0.35), s * szer * 0.80, 0.015, d * 0.80, 0.011, s * 0.3);
     }
@@ -304,10 +304,10 @@ const Motocykl = (() => {
     const material = materialModelu({ map: maluj(o, R), kolory: true, odbicia: o.odbicia || 1 });
     const k = kolorLin, mt = {
       chrom: { k: k('#e6eaee'), r: .16, m: 1 }, stal: { k: k('#b9bec4'), r: .34, m: 1 }, ciemnaStal: { k: k('#6b7076'), r: .42, m: 1 },
-      alu: { k: k('#a4a7a9'), r: .40, m: .95 }, odlew: { k: k('#8f8f8e'), r: .48, m: .88 }, odlewC: { k: k('#55534f'), r: .62, m: .70 }, zebro: { k: k('#9b9892'), r: .40, m: .92 },
+      alu: { k: k('#a4a7a9'), r: .40, m: .95 }, odlew: { k: k('#8a867d'), r: .50, m: .86 }, odlewC: { k: k('#4f4b45'), r: .62, m: .70 }, zebro: { k: k('#959086'), r: .42, m: .90 },
       czarny: { k: k('#17191c'), r: .50, m: .1 }, guma: { k: k('#161617'), r: .74, m: 0 }, gumaP: { k: k('#31271f'), r: .95, m: 0 }, gumaK: { k: k('#453728'), r: .93, m: 0 },
       obrecz: { k: k('#9ea3a8'), r: .32, m: .95 }, szprycha: { k: k('#cfd3d6'), r: .28, m: 1 }, lak: { k: k(o.akcent), r: .22, m: .1 }, lamowka: { k: k('#f2f2f0'), r: .30, m: 0 },
-      tworz: { k: [1, 1, 1], r: .30, m: 0 }, matowy: { k: [1, 1, 1], r: .55, m: 0 }, tlumik: { k: k('#1d2025'), r: .38, m: .2 }, zloto: { k: k('#b58a3c'), r: .32, m: .95 }, plastik: { k: k('#22252a'), r: .42, m: 0 }, czerw: { k: k('#b3231d'), r: .4, m: .1 }
+      tworz: { k: [1, 1, 1], r: .30, m: 0 }, matowy: { k: [1, 1, 1], r: .55, m: 0 }, tlumik: { k: k('#15171b'), r: .34, m: 0 }, zloto: { k: k('#b58a3c'), r: .32, m: .95 }, plastik: { k: k('#22252a'), r: .42, m: 0 }, czerw: { k: k('#b3231d'), r: .4, m: .1 }, ciemny: { k: k('#101319'), r: .55, m: 0 }
     };
     const mot = new Bryla(), prz = new Bryla(), kt = new Bryla(), kp = new Bryla();
     const F = (p) => [p[0] - OSKR[0], p[1] - OSKR[1], p[2] - OSKR[2]];
@@ -317,7 +317,7 @@ const Motocykl = (() => {
     kolo(kt, true, mt); kolo(kp, false, mt);
 
     /* ================= SILNIK ================= */
-    const C = [0, 0.352, -0.035], D = [0, 0.545, 0.838], U = [0, 0.838, -0.545];      // środek karteru, oś cylindra, kierunek „w górę” cylindra
+    const C = [0, 0.302, -0.075], D = [0, 0.469, 0.883], U = [0, 0.883, -0.469];      // środek karteru, oś cylindra, kierunek „w górę” cylindra
     const S = (x, u, d) => [C[0] + x, C[1] + U[1] * u + D[1] * d, C[2] + U[2] * u + D[2] * d];
     const lustro = (x, u, d) => new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...U), new THREE.Vector3(...D)).setPosition(...S(x, u, d));
     mot.czesc('silnik');
@@ -326,47 +326,52 @@ const Motocykl = (() => {
     mot.toczone([C[0] - .060, C[1], C[2]], [-1, 0, 0], [[.092, 0], [.092, .016], [.086, .022], [.046, .024], [.044, .034], [.040, .037], [.016, .037], [.014, .032], [0, .032]].reverse(), mt.odlew, 32);
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2; mot.toczone([C[0] - .080, C[1] + .078 * Math.cos(a), C[2] + .078 * Math.sin(a)], [-1, 0, 0], [[.0075, 0], [.0075, .006], [0, .006]].reverse(), mt.stal, 6); }
     // miska i łączenie z cylindrem
-    mot.wycisk(zaokr(.132, .150, .030), .085, .008, lustro(0, 0, .098), mt.odlew);
-    mot.wycisk(zaokr(.150, .165, .034), .012, .003, lustro(0, 0, .140), mt.odlewC);
-    mot.wycisk(zaokr(.105, .10, .03), .10, .008, new THREE.Matrix4().makeTranslation(0, .262, -.02), mt.odlewC);
-    // żebra: osiem na cylindrze, cztery większe na głowicy
-    for (let i = 0; i < 9; i++) mot.wycisk(zaokr(.166, .158, .020), .0060, .0016, lustro(0, 0, .155 + i * .0135), mt.zebro);
-    mot.wycisk(zaokr(.128, .122, .03), .15, 0, lustro(0, 0, .22), mt.odlewC, { ao: .35 });
-    for (let i = 0; i < 4; i++) mot.wycisk(zaokr(.176, .168, .018), .0070, .0018, lustro(0, 0, .284 + i * .0150), mt.zebro);
-    mot.wycisk(zaokr(.140, .134, .025), .062, 0, lustro(0, 0, .305), mt.odlewC, { ao: .35 });
-    // kanał łańcuszka rozrządu po prawej
-    mot.wycisk(zaokr(.030, .074, .010), .185, .005, lustro(-.081, .012, .205), mt.odlew);
-    // pokrywa zaworów
-    mot.wycisk(zaokr(.158, .150, .022), .036, .006, lustro(0, 0, .358), mt.odlew);
-    mot.wycisk(zaokr(.128, .118, .024), .030, .010, lustro(0, .004, .386), mt.odlew);
-    for (const [x, u] of [[-.066, .062], [.066, .062], [-.066, -.062], [.066, -.062], [0, .066]]) mot.toczone(S(x, u, .374), D, [[.0085, 0], [.0085, .010], [0, .010]].reverse(), mt.stal, 6);
+    mot.wycisk(zaokr(.140, .164, .030), .090, .008, lustro(0, 0, .098), mt.odlew);
+    mot.wycisk(zaokr(.158, .180, .034), .012, .003, lustro(0, 0, .140), mt.odlewC);
+    mot.wycisk(zaokr(.112, .11, .03), .15, .010, new THREE.Matrix4().makeTranslation(0, .222, -.035), mt.odlewC);
+    // żebra: dziewięć na cylindrze, cztery większe na głowicy
+    for (let i = 0; i < 9; i++) mot.wycisk(zaokr(.182, .184, .020), .0062, .0016, lustro(0, 0, .156 + i * .0142), mt.zebro);
+    mot.wycisk(zaokr(.140, .142, .03), .16, 0, lustro(0, 0, .225), mt.odlewC, { ao: .35 });
+    for (let i = 0; i < 4; i++) mot.wycisk(zaokr(.192, .194, .018), .0074, .0018, lustro(0, 0, .290 + i * .0155), mt.zebro);
+    mot.wycisk(zaokr(.152, .154, .025), .066, 0, lustro(0, 0, .312), mt.odlewC, { ao: .35 });
+    // gładkie pole na żebrach i kanał łańcuszka rozrządu po prawej
+    mot.wycisk(zaokr(.030, .080, .010), .150, .005, lustro(-.088, .020, .200), mt.odlew);
+    // pokrywa zaworów: duży, kanciasty odlew
+    mot.wycisk(zaokr(.178, .176, .022), .052, .008, lustro(0, 0, .374), mt.odlew);
+    mot.wycisk(zaokr(.146, .140, .024), .030, .012, lustro(0, .004, .410), mt.odlew);
+    for (const [x, u] of [[-.074, .072], [.074, .072], [-.074, -.072], [.074, -.072], [0, .076]]) mot.toczone(S(x, u, .398), D, [[.0090, 0], [.0090, .010], [0, .010]], mt.stal, 6);
     // gaźnik i króciec, świeca z przewodem
-    mot.rurka([S(.0, .070, .30), S(0, .105, .285), S(0, .125, .25)], .021, mt.czarny, { seg: 10, dl: 8 });
-    mot.rurka([S(.088, .02, .32), S(.112, .03, .325)], .009, mt.lamowka, { seg: 7, denka: true });
-    mot.rurka([S(.11, .03, .325), S(.135, .06, .31), S(.10, .13, .24)], .0042, mt.czerw, { seg: 5 });
-    // mocowania silnika
+    mot.rurka([S(.0, .080, .31), S(0, .115, .285), S(0, .125, .25)], .021, mt.czarny, { seg: 10, dl: 8 });
+    mot.rurka([S(.096, .02, .32), S(.118, .03, .325)], .009, mt.lamowka, { seg: 7, denka: true });
+    mot.rurka([S(.116, .03, .325), S(.135, .07, .30), S(.09, .13, .23)], .0042, mt.czerw, { seg: 5 });
+    // blachy mocujące: silnik wisi wprost na ramie, bez rur pod spodem
+    const boczna = (x, y, z) => new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)).setPosition(x, y, z);
     for (const s of [-1, 1]) {
-      mot.wycisk([[-.03, -.05], [.10, -.075], [.155, -.02], [.10, .045], [-.02, .04]], .007, .0015, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)).setPosition(s * .070, .345, -.13), mt.alu);
-      mot.rurka([[s * .060, .30, .085], [s * .060, .33, .215]], .010, mt.alu, { seg: 6 });
+      mot.wycisk([[-.02, -.075], [.13, -.085], [.205, -.02], [.18, .055], [.06, .100], [-.03, .070]], .008, .002, boczna(s * .072, .330, -.13), mt.alu);
+      mot.wycisk([[-.045, -.045], [.030, -.050], [.045, .035], [-.025, .050]], .008, .002, boczna(s * .066, .555, .235), mt.alu);          // przy głowicy
+      for (const [y, z] of [[.30, -.17], [.27, -.29], [.385, -.20], [.40, -.29]]) mot.toczone([s * .076, y, z], [s, 0, 0], [[0, .009], [.0095, .009], [.0095, 0]], mt.stal, 6);
     }
 
     /* ================= WYDECH (prawa strona) ================= */
     mot.czesc('wydech');
     const br = k('#8a6a45'), br2 = k('#5d4a3a'), br3 = k('#4c5668');
     const barwaW = t => { const a = t < .16 ? br3 : t < .4 ? br2 : br, b = t < .16 ? br2 : br, q = t < .16 ? t / .16 : t < .4 ? (t - .16) / .24 : 1; return { k: a.map((v, i) => v + (b[i] - v) * q), r: .34, m: .95 }; };
-    mot.rurka([S(-.040, -.070, .295), S(-.050, -.112, .315), [-.075, .345, .325], [-.108, .228, .262], [-.138, .178, .13], [-.158, .170, -.05], [-.168, .178, -.24], [-.172, .198, -.42]], .0225, mt.stal, { seg: 12, dl: 44, barwa: barwaW, napiecie: .5 });
-    for (const [p, q] of [[[-.075, .345, .325], [-.030, -.095, -.055]], [[-.1385, .1775, .125], [-.015, -.012, -.15]], [[-.160, .171, -.08], [-.01, .004, -.19]], [[-.1695, .183, -.28], [-.004, .02, -.18]]])
-      mot.toczone(p, q, [[.0235, -.007], [.0258, -.005], [.0258, .005], [.0235, .007]].reverse(), { k: br, r: .3, m: .95 }, 12);
-    mot.toczone(S(-.040, -.078, .295), [0, -U[1] * .8 , -U[2]], [[.034, 0], [.034, .010], [.027, .014], [.022, .016]].reverse(), mt.ciemnaStal, 14);
+    mot.rurka([S(-.046, -.070, .325), S(-.052, -.112, .345), [-.078, .322, .335], [-.112, .222, .300], [-.142, .172, .170], [-.160, .164, -.02], [-.170, .172, -.22], [-.176, .196, -.40]], .0260, mt.stal, { seg: 14, dl: 48, barwa: barwaW, napiecie: .5 });
+    for (const [p, q] of [[[-.0785, .320, .3345], [-.034, -.10, -.03]], [[-.1425, .1715, .165], [-.018, -.010, -.17]], [[-.162, .1645, -.06], [-.01, .002, -.19]], [[-.1715, .1755, -.26], [-.006, .02, -.18]]])
+      mot.toczone(p, q, [[.0268, -.008], [.0292, -.006], [.0292, .006], [.0268, .008]], { k: br, r: .3, m: .95 }, 14);
+    // kołnierz wydechu: stos pierścieni przy głowicy
+    for (let i = 0; i < 4; i++) mot.toczone(S(-.047, -.082 - i * .011, .328 + i * .003), [-.05, -U[1], -U[2]], [[.026, -.004], [.0385 - i * .002, -.003], [.0385 - i * .002, .003], [.026, .004]], i % 2 ? mt.odlewC : mt.zebro, 16);
+
     mot.czesc('tłumik');
-    const tl = [-.174, .208, -.62], td = [-.01, .05, -1];
-    mot.toczone(tl, td, [[.022, -.225], [.030, -.20], [.050, -.165], [.0535, -.16], [.0535, .165], [.050, .175], [.032, .205], [.024, .210], [.024, .232], [.018, .232], [.018, .20], [0, .20]].reverse(), [mt.stal, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik], 22, { sx: .92, sz: 1.12 });
-    for (const d of [-.13, .13]) mot.toczone([tl[0] - .01 * d, tl[1] + .05 * d, tl[2] - d], td, [[.0545, -.007], [.0565, -.005], [.0565, .005], [.0545, .007]].reverse(), mt.stal, 22, { sx: .92, sz: 1.12 });
-    mot.rurka([[-.150, .262, -.52], [-.105, .345, -.60]], .006, mt.ciemnaStal, { seg: 6 });
+    const t0 = mot.ile; const tl = [-.180, .212, -.605], td = [-.01, .05, -1];
+    mot.toczone(tl, td, [[.026, -.225], [.034, -.20], [.060, -.168], [.0645, -.160], [.0645, .170], [.060, .182], [.040, .205], [.027, .210], [.027, .232], [.021, .232], [.021, .20], [0, .20]].reverse(), [mt.stal, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik, mt.tlumik], 22, { sx: .92, sz: 1.12 });
+    for (const d of [-.13, .13]) mot.toczone([tl[0] - .01 * d, tl[1] + .05 * d, tl[2] - d], td, [[.0655, -.007], [.0675, -.005], [.0675, .005], [.0655, .007]].reverse(), mt.stal, 22, { sx: .92, sz: 1.12 });
+    mot.rurka([[-.150, .272, -.52], [-.105, .375, -.61]], .006, mt.ciemnaStal, { seg: 6 });
 
     /* ================= NAPĘD (lewa strona) ================= */
+    mot.czyste = [t0, mot.ile];                            // gorący tłumik jest czarny, pył prawie się go nie trzyma
     mot.czesc('sprzęgło i łańcuch');
-    const Sp = [0, .372, -.262];
+    const Sp = [0, .350, -.288];
     mot.toczone(Sp, [1, 0, 0], [[0, .080], [.050, .080], [.052, -.060], [0, -.060]], mt.odlewC, 20);
     // kosz sprzęgła
     mot.toczone([.092, Sp[1], Sp[2]], [1, 0, 0], [[0, .034], [.030, .034], [.034, .028], [.064, .028], [.070, .022], [.070, -.012], [.050, -.014], [0, -.014]], mt.alu, 28);
@@ -379,34 +384,39 @@ const Motocykl = (() => {
     lancuch([C[1], C[2]], .034, [Sp[1], Sp[2]], .072, .092, .0135, .006);
     lancuch([Sp[1], Sp[2]], .030, [OS_T[1], OS_T[2]], .110, .078, .0150, .006);
     // osłona łańcucha pierwotnego: wąska blacha
-    mot.rurka([[.104, .432, C[2] + .02], [.112, .456, -.15], [.112, .462, -.27], [.110, .430, -.345]], .009, mt.alu, { seg: 6 });
+    mot.rurka([[.104, .390, C[2] + .02], [.112, .424, -.18], [.112, .440, -.29], [.110, .405, -.375]], .009, mt.alu, { seg: 6 });
 
     /* ================= RAMA ================= */
     mot.czesc('rama');
     const rura = (r, m, ...q) => mot.rurka(q, r, m, { seg: 7, napiecie: .3 });
     mot.toczone([0, .815, .5285], [0, .87, -.5], [[0, .075], [.027, .075], [.030, .065], [.030, -.065], [.027, -.075], [0, -.075]], mt.lak, 14);
-    rura(.0165, mt.lak, [0, .775, .535], [0, .62, .468], [0, .50, .410], [0, .40, .325]);
+    // Rama: od główki dwie rury schodzą skosem NAD silnikiem do blach przy skrzyni, stamtąd wahacz do osi.
+    // Pod silnikiem nic nie biegnie — najniżej jest karter i wydech.
+    rura(.0190, mt.lak, [0, .790, .520], [0, .735, .440], [0, .650, .330]);
     for (const s of [-1, 1]) {
-      rura(.0125, mt.lak, [0, .43, .355], [s * .040, .345, .27], [s * .060, .262, .17], [s * .064, .242, .02], [s * .066, .248, -.18], [s * .078, .285, -.36], [s * .092, .330, -.63]);
-      rura(.0115, mt.chrom, [s * .060, .70, -.20], [s * .082, .52, -.42], [s * .094, .350, -.64]);
+      rura(.0140, mt.lak, [s * .016, .800, .515], [s * .044, .690, .350], [s * .066, .575, .190], [s * .076, .480, .030], [s * .078, .420, -.120], [s * .078, .345, -.250], [s * .078, .306, -.305]);
+      mot.toczone([s * .078, .306, -.303], [s, 0, 0], [[0, .017], [.013, .017], [.019, .012], [.019, -.012], [.013, -.017], [0, -.017]].reverse(), mt.alu, 14);      // sworzeń wahacza zamyka obie rury
+      rura(.0130, mt.chrom, [s * .078, .306, -.300], [s * .084, .315, -.420], [s * .096, .378, -.640]);
+      rura(.0115, mt.chrom, [s * .058, .705, -.300], [s * .064, .560, -.500], [s * .066, .470, -.612], [s * .097, .400, -.668]);
       // hak osi i nakrętka
-      mot.wycisk([[-.045, -.022], [.030, -.024], [.045, 0], [.030, .024], [-.045, .022]], .010, .002, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)).setPosition(s * .094, .336, -.672), mt.alu);
-      mot.toczone([s * .098, .336, -.672], [s, 0, 0], [[0, .018], [.008, .018], [.008, .012], [.015, .012], [.015, 0]], mt.chrom, 6);
+      mot.wycisk([[-.045, -.022], [.030, -.024], [.045, 0], [.030, .024], [-.045, .022]], .010, .002, new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)).setPosition(s * .096, OS, -.672), mt.alu);
+      mot.toczone([s * .101, OS, -.672], [s, 0, 0], [[0, .018], [.008, .018], [.008, .012], [.015, .012], [.015, 0]], mt.chrom, 6);
       // podnóżek: rurka z ząbkami, łapa mocująca
-      mot.rurka([[s * .070, .262, -.225], [s * .125, .212, KOTWY.podZ + .012]], .010, mt.ciemnaStal, { seg: 7 });
+      mot.rurka([[s * .074, .262, -.225], [s * .125, .212, KOTWY.podZ + .012]], .010, mt.ciemnaStal, { seg: 7 });
       mot.kostka([s * .168, .208, KOTWY.podZ + .012], [.046, 0, 0], [0, .007, 0], [0, 0, .017], mt.stal, .002);
       for (let i = 0; i < 5; i++) mot.kostka([s * (.130 + i * .019), .217, KOTWY.podZ + .012], [.0022, 0, 0], [0, .004, 0], [0, 0, .016], mt.stal);
     }
     mot.czesc('pałąk i fartuch przeciwbłotny');
-    // pałąk za tylnym kołem i fartuch przeciwbłotny
-    mot.rurka([[-.098, .400, -.60], [-.112, .452, -.76], [-.112, .455, -.93], [-.090, .430, -1.055], [0, .420, -1.075], [.090, .430, -1.055], [.112, .455, -.93], [.112, .452, -.76], [.098, .400, -.60]], .0085, mt.czarny, { seg: 7, dl: 44 });
-    mot.pow(6, 5, (u, v) => { const x = (u - .5) * .15; return [x * (1 - .12 * v), .425 - v * .215, -1.080 - .035 * Math.sin(v * 2.2) + x * x * 1.4]; }, mt.plastik, {});
-    mot.pow(6, 5, (u, v) => { const x = (u - .5) * .15; return [x * (1 - .12 * v), .425 - v * .215, -1.076 - .035 * Math.sin(v * 2.2) + x * x * 1.4]; }, mt.plastik, { odwroc: true });
+    // Fartuch: pozioma listwa nisko za tylnym kołem, na dwóch rurkach od osi.
+    for (const s of [-1, 1]) mot.rurka([[s * .104, .372, -.700], [s * .118, .300, -.840], [s * .122, .215, -.965], [s * .118, .184, -1.022]], .0070, mt.czarny, { seg: 7, dl: 16 });
+    mot.rurka([[-.140, .182, -1.026], [.140, .182, -1.026]], .0070, mt.czarny, { seg: 7, denka: true });
+    const list = d => (u, v) => { const x = (u - .5) * .29; return [x, .186 + d - .016 * v - .010 * v * v, -1.010 - v * .066 - x * x * .25]; };
+    mot.pow(8, 4, list(0), mt.plastik, { odwroc: false }); mot.pow(8, 4, list(-.004), mt.plastik, { odwroc: true });
 
     /* ================= OSŁONY BOCZNE ================= */
     mot.czesc('osłona boczna');
-    const gor = krz([[-.60, .742], [-.30, .752], [-.02, .772], [.22, .832], [.40, .895], [.53, .930]]);
-    const dol = krz([[-.60, .400], [-.54, .352], [-.38, .330], [-.27, .372], [-.19, .455], [-.10, .520], [.02, .572], [.18, .668], [.36, .775], [.53, .885]]);
+    const gor = krz([[-.60, .772], [-.30, .768], [-.02, .778], [.22, .832], [.40, .895], [.53, .930]]);
+    const dol = krz([[-.60, .430], [-.55, .378], [-.40, .335], [-.30, .345], [-.20, .405], [-.10, .440], [.02, .472], [.12, .516], [.22, .578], [.36, .690], [.53, .850]]);
     const pol = krz([[-.60, .098], [-.30, .104], [-.05, .100], [.20, .080], [.42, .054], [.53, .040]]);
     const bok = (s, wsp) => (u, v) => { const z = -.60 + u * 1.13, g = gor(z), d = dol(z), y = g + (d - g) * v, q = 1 - Math.pow(Math.abs(v * 2 - 1), 3);
       const zal = .012 * Math.sin(Math.min(1, Math.max(0, (v - .22) / .5)) * Math.PI) * Math.min(1, Math.max(0, (.25 - z) * 4));
@@ -422,6 +432,9 @@ const Motocykl = (() => {
       for (const [u, v] of [[.06, .08], [.06, .9], [.33, .1], [.62, .12], [.62, .86], [.93, .5]]) { const p = f(u, v); mot.toczone([p[0] + s * .001, p[1], p[2]], [s, 0, 0], [[0, .003], [.006, .003], [.008, 0]], mt.stal, 8); }
     }
     mot.czesc('zbiornik');
+    // ciemne wypełnienie pod przednią częścią osłon: między ramą a głowicą nie ma prześwitu
+    for (const s of [-1, 1]) mot.pow(10, 5, (u, v) => { const z = .16 + u * .30, g = dol(z) + .012, d = g - (.075 * Math.sin(Math.min(1, u * 1.5 + .12) * Math.PI * .5) * (1 - .55 * u * u)); return [s * (pol(z) - .016 - .012 * v), g + (d - g) * v, z]; }, mt.ciemny, { odwroc: s < 0 });
+    mot.pow(6, 10, (u, v) => { const z = .16 + v * .30, g = dol(z) + .012, d = g - (.075 * Math.sin(Math.min(1, v * 1.5 + .12) * Math.PI * .5) * (1 - .55 * v * v)); return [(u - .5) * 2 * (pol(z) - .028), d, z]; }, mt.ciemny, { odwroc: false });
     // wierzch między osłonami: zbiornik zwężający się ku główce
     mot.pow(12, 24, (u, v) => { const z = -.10 + v * .62, w = pol(z) - .012, a = (u - .5) * Math.PI; return [w * Math.sin(a), gor(z) - .004 + (.030 * (1 - v) + .012) * Math.cos(a), z]; }, mt.tworz, { odwroc: false, uv: (u, v) => wPole('gora', u, v) });
     mot.toczone([0, .845, .155], [0, 1, -.25], [[0, .020], [.020, .020], [.026, .014], [.026, 0]], mt.chrom, 14);
@@ -433,47 +446,43 @@ const Motocykl = (() => {
       (u) => Math.abs(u - .5) < .27 ? mt.czarny : mt.tworz, { uv: (u, v) => Math.abs(u - .5) < .27 ? BIALY : wPole('siodlo', v, Math.abs(u - .5) * 2) });
     mot.pow(12, 3, (u, v) => { const a = (u - .5) * Math.PI, w = sSz(-.36), g = sGor(-.36), d = gor(-.36) - .012; const c = Math.pow(Math.max(0, Math.cos(a)), .55) * v, q = Math.sign(a) * Math.pow(Math.abs(Math.sin(a)), .6); return [w * q * (.4 + .6 * v), d + (g - d) * c, -.36 - .006 * (1 - v)]; }, mt.czarny, {});
     mot.czesc('tylny błotnik');
-    const blot = (d) => (u, v) => { const x = (u - .5) * (.150 - .022 * v), z = -.34 - v * .62, y = .775 + .006 * Math.sin(v * 3) - .055 * v * v; return [x, y - Math.pow(Math.abs(u - .5) * 2, 3) * .024 + d, z]; };
-    mot.pow(10, 12, blot(0), mt.tworz, { uv: (u, v) => wPole('blotT', u, v) }); mot.pow(10, 12, blot(-.004), mt.plastik, { odwroc: true });
-    mot.rurka([[-.074, .770, -.37], [-.078, .812, -.45], [-.040, .822, -.485], [.040, .822, -.485], [.078, .812, -.45], [.074, .770, -.37]], .0075, mt.czarny, { seg: 7, dl: 24 });
-    mot.rurka([[.050, .765, -.62], [.088, .60, -.655], [.094, .36, -.668]], .006, mt.chrom, { seg: 6 }); mot.rurka([[-.050, .765, -.62], [-.088, .60, -.655], [-.094, .36, -.668]], .006, mt.chrom, { seg: 6 });
+    const blot = (d) => (u, v) => { const kon = v > .72 ? Math.sqrt(Math.max(.0004, 1 - Math.pow((v - .72) / .28, 2))) : 1, w = (.080 - .014 * v) * kon, a = (u - .5) * Math.PI * .92, z = -.33 - v * .63;
+      return [w * Math.sin(a), .812 - .020 * v - .070 * Math.pow(v, 2.4) - .046 * kon * (1 - Math.cos(a)) + d, z]; };
+    mot.pow(14, 20, blot(0), mt.tworz, { uv: (u, v) => wPole('blotT', u, v) }); mot.pow(10, 20, blot(-.004), mt.plastik, { odwroc: true });
+    mot.rurka([[-.080, .775, -.36], [-.084, .838, -.45], [-.044, .850, -.490], [.044, .850, -.490], [.084, .838, -.45], [.080, .775, -.36]], .0075, mt.czarny, { seg: 7, dl: 24 });
+    for (const s of [-1, 1]) mot.rurka([[s * .066, .768, -.60], [s * .092, .62, -.645], [s * .098, .40, -.668]], .006, mt.chrom, { seg: 6 });
 
     /* ================= PRZÓD (układ osi skrętu) ================= */
     prz.czesc('widelec');
     const gor2 = [.985, .430], kier = [-.866, .5];                  // goleń: punkt górny (y,z), kierunek w dół
     const G = (x, t) => F([x, gor2[0] + kier[0] * t, gor2[1] + kier[1] * t]);
     for (const s of [-1, 1]) {
-      const X = s * .082;
+      const X = s * .084;
       prz.rurka([G(X, 0), G(X, .36)], .0165, mt.lak, { seg: 12, denka: true });
-      prz.rurka([G(X, .35), G(X, .64)], .0125, mt.chrom, { seg: 12 });
-      // czarne gumy i tuleje na goleni
-      for (const [a, b, r] of [[.355, .385, .0205], [.392, .455, .0195], [.462, .52, .0195], [.527, .55, .0205]]) prz.toczone(G(X, (a + b) / 2), [0, ...kier], [[r - .003, -(b - a) / 2], [r, -(b - a) / 2 + .003], [r, (b - a) / 2 - .003], [r - .003, (b - a) / 2]].reverse(), mt.guma, 14);
+      prz.rurka([G(X, .55), G(X, .635)], .0165, mt.chrom, { seg: 12 });
+      // długie czarne osłony teleskopów z pierścieniami, jak na wzorze
+      for (const [a, b, r] of [[.330, .352, .0245], [.352, .430, .0215], [.430, .444, .0238], [.444, .520, .0215], [.520, .534, .0238], [.534, .566, .0205]]) prz.toczone(G(X, (a + b) / 2), [0, ...kier], [[r - .003, -(b - a) / 2], [r, -(b - a) / 2 + .003], [r, (b - a) / 2 - .003], [r - .003, (b - a) / 2]], mt.guma, 16);
       // wahacz przedniej osi z łącznikiem
       const w = G(X, .63), osP = F(OS_P);
       prz.toczone(w, [1, 0, 0], [[0, .016], [.015, .016], [.018, .011], [.018, -.011], [.015, -.016], [0, -.016]], mt.stal, 12);
       prz.rurka([w, [X * .86, osP[1], osP[2]]], .010, mt.stal, { seg: 7 });
       prz.toczone([X * .86, osP[1], osP[2]], [1, 0, 0], [[0, .014], [.012, .014], [.017, .010], [.017, -.010], [.012, -.014], [0, -.014]], mt.alu, 10);
       prz.rurka([[X * 1.12, osP[1] + .01, osP[2] - .012], G(X * 1.22, .50)], .0055, mt.stal, { seg: 6 });
-      // biała krawędź płyty między goleniami
-      prz.rurka([G(X * 1.02, .06).map((v, i) => i === 2 ? v + .022 : v), G(X * 1.0, .33).map((v, i) => i === 2 ? v + .022 : v)], .0045, mt.lamowka, { seg: 5 });
     }
     for (const t of [.075, .270]) prz.wycisk(zaokr(.206, .052, .022), .018, .003, new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, .5, .866), new THREE.Vector3(0, kier[0], kier[1]).negate()).setPosition(...G(0, t)), mt.alu);
-    // płyta między goleniami
-    const plW = (u, v) => { const x = (u - .5) * (.166 - .012 * v), g = G(x, .05 + v * .275); return [g[0], g[1] + .010, g[2] + .034 + .012 * Math.cos((u - .5) * Math.PI) ]; };
-    prz.pow(8, 4, plW, mt.tworz, { odwroc: true, uv: (u, v) => wPole('widly', u, v) });
     prz.czesc('przedni błotnik');
     // przedni błotnik obejmuje oponę od góry do tyłu
-    const blP = d => (u, v) => { const a = 1.18 + v * 1.78, x = (u - .5) * .098, r = .366 + d - Math.pow(Math.abs(u - .5) * 2, 3) * .020; return F([x, OS_P[1] + r * Math.sin(a), OS_P[2] + r * Math.cos(a)]); };
-    prz.pow(8, 18, blP(0), mt.tworz, { uv: (u, v) => wPole('blotP', u, v) }); prz.pow(8, 12, blP(-.004), mt.plastik, { odwroc: true });
-    for (const s of [-1, 1]) prz.rurka([F([s * .046, OS_P[1] + .352 * Math.sin(1.9), OS_P[2] + .352 * Math.cos(1.9)]), G(s * .082, .40)], .004, mt.ciemnaStal, { seg: 5 });
+    const blP = d => (u, v) => { const a = 1.22 + v * 1.72, x = .046 * Math.sin((u - .5) * Math.PI * .95), r = OS + .030 + d - .030 * (1 - Math.cos((u - .5) * Math.PI * .95)); return F([x, OS_P[1] + r * Math.sin(a), OS_P[2] + r * Math.cos(a)]); };
+    prz.pow(10, 20, blP(0), mt.tworz, { uv: (u, v) => wPole('blotP', u, v) }); prz.pow(8, 12, blP(-.004), mt.plastik, { odwroc: true });
+    for (const s of [-1, 1]) prz.rurka([F([s * .044, OS_P[1] + (OS + .008) * Math.sin(1.9), OS_P[2] + (OS + .008) * Math.cos(1.9)]), G(s * .084, .40)], .004, mt.ciemnaStal, { seg: 5 });
 
     prz.czesc('kierownica i manetki');
     // kierownica: szeroka, z manetkami cofniętymi i lekko opuszczonymi
     const chw = s => [s * KOTWY.chwX, KOTWY.chwY - OSKR[1], KOTWY.chwZ];
     const kon = s => { const c = chw(s); return [[c[0] - s * .062, c[1] + .004, c[2] + .012], [c[0] + s * .066, c[1] - .004, c[2] - .014]]; };
     const kL = kon(1), kP = kon(-1);
-    prz.rurka([kP[1], kP[0], [-.215, .312, -.030], [-.125, .262, -.020], [-.06, .240, -.045], [.06, .240, -.045], [.125, .262, -.020], [.215, .312, -.030], kL[0], kL[1]], .0112, mt.chrom, { seg: 9, dl: 50, napiecie: .5 });
-    prz.rurka([[-.150, .278, -.022], [.150, .278, -.022]], .006, mt.chrom, { seg: 6 });
+    prz.rurka([kP[1], kP[0], [-.225, .296, -.092], [-.135, .256, -.090], [-.06, .232, -.105], [.06, .232, -.105], [.135, .256, -.090], [.225, .296, -.092], kL[0], kL[1]], .0112, mt.chrom, { seg: 9, dl: 50, napiecie: .5 });
+    
     for (const s of [-1, 1]) {
       const [a, b] = kon(s), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d);
       prz.toczone([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], d, [[0, L / 2 + .006], [.016, L / 2 + .006], [.019, L / 2 + .002], [.0165, L / 2 - .004], [.0165, -L / 2 + .008], [.024, -L / 2 + .006], [.024, -L / 2], [.0115, -L / 2]], mt.guma, 12);
@@ -481,18 +490,31 @@ const Motocykl = (() => {
       prz.toczone(m, d, [[.012, .013], [.021, .011], [.021, -.011], [.012, -.013]], s > 0 ? mt.alu : mt.czarny, 12);
       // lewa: klamka sprzęgła; prawa: rolgaz z przewodem
       if (s > 0) prz.rurka([[m[0], m[1] - .004, m[2] + .020], [m[0] + .030, m[1] - .004, m[2] + .050], [m[0] + .095, m[1] - .008, m[2] + .046], [m[0] + .150, m[1] - .012, m[2] + .034]], .0052, mt.alu, { seg: 6, dl: 16, denka: true });
-      prz.rurka([[m[0], m[1] - .012, m[2] + .018], [s * .21, .250, -.020], [s * .10, .17, .000], [s * .040, .03, -.03], [s * .035, -.05, -.06]], .0038, mt.czarny, { seg: 5, dl: 18 });
-      for (const t of [0]) prz.wycisk(zaokr(.030, .040, .006, 1), .034, .003, new THREE.Matrix4().setPosition(s * .045, .222, -.042), mt.alu);
+      prz.rurka([[m[0], m[1] - .012, m[2] + .018], [s * .21, .235, -.085], [s * .11, .15, -.075], [s * .045, .03, -.05], [s * .035, -.05, -.06]], .0038, mt.czarny, { seg: 5, dl: 18 });
+      for (const t of [0]) prz.wycisk(zaokr(.030, .040, .006, 1), .034, .003, new THREE.Matrix4().setPosition(s * .045, .216, -.104), mt.alu);
     }
-    prz.czesc('osłona kierownicy');
-    // osłona kierownicy: wygięte skrzydło z białym brzegiem
-    const wG = krz([[0, .092], [.09, .104], [.17, .088], [.225, .058], [.262, .012]]), wD = krz([[0, -.128], [.055, -.118], [.10, -.066], [.165, -.036], [.23, -.022], [.262, .002]]);
-    const osl = d => (u, v) => { const x = (u * 2 - 1) * .262, a = Math.abs(x), g = wG(a), e = wD(a), y = g + (e - g) * v; return [x, .245 + y, .092 - .95 * x * x - (y + .02) * .42 + .010 * Math.sin(v * Math.PI) + d]; };
-    prz.pow(28, 8, osl(0), mt.tworz, { odwroc: true, uv: (u, v, p) => wPole('oslona', .5 + p[0] / .56, .5 - (p[1] - .245 + .012) / .26) });
-    prz.pow(28, 3, osl(-.005), mt.plastik, {});
-    const brz = []; for (let i = 0; i <= 24; i++) brz.push(osl(.001)(i / 24, 0)); for (let i = 23; i >= 1; i--) brz.push(osl(.001)(i / 24, 1));
-    prz.rurka(brz, .0050, mt.lamowka, { seg: 5, dl: 92, petla: true, napiecie: .3 });
-    for (const x of [-.075, .075]) prz.toczone([x, .285, .092 - .95 * x * x - .018], [0, .4, 1], [[0, .004], [.007, .004], [.009, 0]], mt.stal, 8);
+    prz.czesc('kierownica: przednia płyta');
+    /* Skrzydło kierownicy i płyta między goleniami to JEDEN arkusz tworzywa, równoległy
+       do widelca: szeroki u góry, niżej zwęża się i schodzi wzdłuż goleni do łuku nad oponą. */
+    const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    const ark = (x, y, d) => { const a = Math.max(0, Math.abs(x) - .05); return [x, y, -.1125 - (y - .194) * .577 + (.036 + .040 * sm(.04, .21, y)) / .866 - .98 * a * a + .010 * Math.cos(Math.min(1, Math.abs(x) / .09) * Math.PI / 2) + d]; };
+    const wG = krz([[0, .352], [.06, .354], [.12, .334], [.17, .322], [.22, .322], [.252, .312], [.274, .288]]);
+    const wD = krz([[0, .128], [.05, .142], [.085, .178], [.12, .214], [.17, .236], [.22, .250], [.252, .264], [.274, .286]]);
+    const lD = krz([[0, -.002], [.035, -.012], [.056, -.050], [.068, -.110], [.080, -.140], [.094, -.140]]);
+    const uvA = (u, v, p) => wPole('oslona', .5 + p[0] / .56, (.360 - p[1]) / .260);
+    const uvW = (u, v, p) => wPole('widly', .5 + p[0] / .200, (.185 - p[1]) / .330);
+    const skrz = d => (u, v) => { const x = (u * 2 - 1) * .274, a = Math.abs(x); return ark(x, wG(a) + (wD(a) - wG(a)) * v, d); };
+    const plyta = d => (u, v) => { const x = (u * 2 - 1) * .094, a = Math.abs(x), g = wD(a) + .002; return ark(x, g + (lD(a) - g) * v, d); };
+    prz.pow(36, 8, skrz(0), mt.tworz, { odwroc: true, uv: uvA }); prz.pow(24, 3, skrz(-.005), mt.plastik, {});
+    prz.pow(20, 8, plyta(0), mt.tworz, { odwroc: true, uv: uvW }); prz.pow(12, 3, plyta(-.005), mt.plastik, {});
+    // biała krawędź biegnie nieprzerwanie dookoła całego arkusza
+    const ob = []; for (let i = -20; i <= 20; i++) { const x = i / 20 * .274; ob.push([x, wG(Math.abs(x))]); }
+    for (let i = 19; i >= 0; i--) { const x = .094 + i / 20 * .180; ob.push([x, wD(x)]); }
+    for (const y of [.12, .05, -.02, -.09]) ob.push([.094, y]); for (let i = 10; i >= -10; i--) { const x = i / 10 * .092; ob.push([x, lD(Math.abs(x))]); }
+    for (const y of [-.09, -.02, .05, .12]) ob.push([-.094, y]); for (let i = 0; i < 20; i++) { const x = -.094 - i / 20 * .180; ob.push([x, wD(-x)]); }
+    prz.rurka(ob.map(q => ark(q[0], q[1], .0015)), .0046, mt.lamowka, { seg: 5, dl: 170, petla: true, napiecie: .3 });
+    const sz = []; for (let i = -9; i <= 9; i++) { const x = i / 9 * .094; sz.push(ark(x, wD(Math.abs(x)), .0005)); } prz.rurka(sz, .0028, mt.lamowka, { seg: 5, dl: 36, napiecie: .3 });
+    for (const [x, y] of [[-.075, .300], [.075, .300], [-.078, .06], [.078, .06]]) { const p = ark(x, y, .001); prz.toczone(p, [0, .5, .87], [[0, .004], [.006, .004], [.008, 0]], mt.stal, 8); }
 
     mot.zapyl(.55); prz.zapyl(.35, OSKR[1]); kt.zapyl(.28, .1); kp.zapyl(.2, .1);
     const M = mot.siatka(material), Pz = prz.siatka(material), Kt = kt.siatka(material), Kp = kp.siatka(material);
