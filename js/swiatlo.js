@@ -210,7 +210,7 @@ const Swiatlo = (() => {
   }
 
   /* ---------- mapa odbić ---------- */
-  // Otoczenie widziane ze środka toru: ruda nawierzchnia, pas trybun z tłumem,
+  // Otoczenie widziane ze środka toru: szarobrązowa nawierzchnia, pas trybun z tłumem,
   // krawędź dachu, granatowe niebo i cztery grona lamp. Zapis pierwiastkowy
   // (w shaderze podnosimy do kwadratu) mieści jasne lampy w ośmiu bitach.
   const texOtoczenia = new THREE.CubeTexture([], THREE.CubeReflectionMapping);
@@ -225,7 +225,7 @@ const Swiatlo = (() => {
       const az = Math.atan2(z, x);
       if (y < -0.02) {                                    // tor i murawa
         const k = Math.min(1, -y * 2.2);
-        r = 0.30 + 0.10 * k; g = 0.185 + 0.05 * k; b = 0.115 + 0.03 * k;
+        r = 0.25 + 0.07 * k; g = 0.215 + 0.06 * k; b = 0.18 + 0.05 * k;
       } else if (y < 0.035) { r = g = b = 0.34; if (szum(Math.floor(az * 14), 3) > 0.5) { r = 0.40; g = 0.12; b = 0.08; } }
       else if (y < 0.24) {                                // trybuny
         const t = szum(Math.floor(az * 46), Math.floor(y * 90));

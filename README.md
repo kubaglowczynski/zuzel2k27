@@ -9,7 +9,8 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/gra.js           cały kod gry
     js/jakosc.js        poziomy grafiki i automatyczne dopasowanie do sprzętu
     js/swiatlo.js       oświetlenie, odbicia, cienie masztów, tonacja obrazu
-    js/stadion.js       trybuny, bandy, dach, maszty, telebim, kibice, murawa
+    js/stadion.js       wspólne klocki (bandy, maszty, telebim, kibice, murawa) i stadion klubowy
+    js/stadion-glowny.js  główny stadion gry
     js/animacja.js      ruch zawodnika i motocykla: pozy, bezwładność, praca kół
     js/ai.js            rywale: technika jazdy i taktyka
     js/kevlar.js        malowanie kombinezonu na atlasie modelu
@@ -124,7 +125,7 @@ licznik klatek, bieżący poziom i liczbę wywołań rysowania.
 | odbicia stadionu | na metalu | chrom, lakier, kaski, kevlar | chrom, lakier, kaski, kevlar |
 | cienie | 4 rzuty sylwetki od masztów | mapa 1024 + 3 rzuty sylwetki | miękkie, mapa 2048, także zawodnika + 3 rzuty |
 | zawodnik | z brył | model 3D | model 3D |
-| kibice | 2400 | 5200 | 7600 |
+| kibice (najwyżej) | 3400 | 6500 | 8800 |
 | siatka nad bandą, kurz, snopy światła, rozmyte koła | — | tak | tak |
 
 ### Jak rusza się zawodnik
@@ -154,6 +155,18 @@ się błąd, z rzadka upadek (ok. 2% przejazdów). Wszystkie liczby są w stałe
 na początku pliku; najprostsze pokrętła to `tempo` (szybkość rywali), `nawyk`
 (jak mocno trzymają się ulubionej ścieżki) i `bledy`. Ten sam kod liczy biegi
 symulowane w meczu.
+
+### Stadiony
+
+Szybki bieg i trening odbywają się na **torze głównym** (330 m, 15 m szerokości,
+długie łagodne łuki). Jego bryła w `js/stadion-glowny.js` odwzorowuje ze zdjęć
+prawdziwy obiekt, bez nazwy, napisów i cudzych reklam: niska niecka błękitnych
+krzesełek odsunięta od bandy w łukach, budynek główny z okapem, brama parku
+maszyn wycięta łukiem, białe zadaszenie i platforma z telebimem. Wymiary są
+w stałej `GLOWNY`, a długość toru w `TOR_GLOWNY` (`js/gra.js`).
+
+W meczu na wyjeździe gra stawia stadion klubowy z długością toru i barwami
+gospodarza. Na żadnym nie ma siatki ani barierek nad bandami.
 
 ### Nawierzchnia
 

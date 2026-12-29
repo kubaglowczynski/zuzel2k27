@@ -2,7 +2,8 @@
    STADION
 
    Trybuny z krzesełkami i schodami, dmuchana banda z reklamami, zadaszenie
-   prostych, maszty, telebim, wieża sędziowska i kibice.
+   prostych, maszty, telebim, wieża sędziowska i kibice. Tu są klocki wspólne
+   i stadion klubowy; główny obiekt gry stoi w js/stadion-glowny.js.
 
    Wszystko, co stoi w miejscu, ma światło WYPIECZONE w wierzchołkach
    (Swiatlo.natezenie), więc karta graficzna rysuje stadion najtańszym
@@ -121,18 +122,6 @@ const texReklam = () => texStad('reklamy', () => {
   return texZPlotna(c, false, true);
 });
 
-function texSiatka() {
-  return texStad('siatka', () => {
-    const c = plotno(64, 64), x = c.getContext('2d');
-    x.strokeStyle = 'rgba(196,206,214,1)'; x.lineWidth = 2.4;
-    for (const d of [-64, 0, 64]) {               // oczka na skos, jak w siatce ogrodzeniowej
-      x.beginPath(); x.moveTo(d, 0); x.lineTo(d + 64, 64); x.stroke();
-      x.beginPath(); x.moveTo(d + 64, 0); x.lineTo(d, 64); x.stroke();
-    }
-    return texZPlotna(c, true);
-  });
-}
-
 // Panel z diodami na głowicy masztu.
 const texLamp = () => texStad('lampy', () => {
   const c = plotno(128, 64), x = c.getContext('2d');
@@ -217,7 +206,8 @@ function podzialToru(s0, s1, krokP, krokL) {
   return wynik;
 }
 // Wstęga wzdłuż toru między (lat0,y0) a (lat1,y1). o: {barwa, uM (metrów na
-// powtórzenie), v0, v1, ao0, ao1, zaslona, plasko, krokP, krokL, uCale}
+// powtórzenie), v0, v1, ao0, ao1, zaslona, plasko, krokP, krokL, uCale,
+// przes: funkcja s -> dodatkowe odsunięcie od toru}
 // strona: poziome wstęgi 1 = w górę, -1 = w dół; pionowe DO_TORU / OD_TORU
 const DO_TORU = 1, OD_TORU = -1;
 function wstegaWyp(w, s0, s1, lat0, y0, lat1, y1, strona, o) {
@@ -227,7 +217,7 @@ function wstegaWyp(w, s0, s1, lat0, y0, lat1, y1, strona, o) {
   const nl = -dy / l * strona, ny = dl / l * strona;
   let dlug = 0; const odl = [0];
   const pk = st.map((s, i) => {
-    const a = fromTrack(s, lat0), b = fromTrack(s, lat1), h = o.plasko ? 0 : yTrybun(s);
+    const d = o.przes ? o.przes(s) : 0, a = fromTrack(s, lat0 + d), b = fromTrack(s, lat1 + d), h = o.plasko ? 0 : yTrybun(s);
     const srx = (a.x + b.x) / 2, srz = (a.z + b.z) / 2;
     const p = { a, b, h, srx, srz, nx: -a.hz, nz: a.hx };
     return p;
@@ -247,15 +237,16 @@ function wstegaWyp(w, s0, s1, lat0, y0, lat1, y1, strona, o) {
 
 // Czy dach zasłania dany maszt: prowadzimy promień do lampy i sprawdzamy, czy na
 // wysokości dachu jest nad trybuną krytą. Cień kładzie się więc tam, gdzie powinien.
-const podDachem = s => { s = mod(s, TRK.L); return s < TRK.SEG1 || (s > TRK.SEG2 && s < TRK.SEG3); };
+const DACH_KLUBOWY = { y: TRYB.dachY, od: TRYB.dachOd, do: TRYB.dachDo, nad: s => s < TRK.SEG1 || (s > TRK.SEG2 && s < TRK.SEG3) };
+let dachStadionu = DACH_KLUBOWY;
 function zaslonaDachu(x, y, z, m) {
   // reflektory celują w tor — na trybuny pada ich poboczne światło
-  const POZA = 0.52;
-  if (y >= TRYB.dachY) return POZA;
-  const t = (TRYB.dachY - y) / (m.ly - y);
+  const POZA = 0.52, D = dachStadionu;
+  if (y >= D.y) return POZA;
+  const t = (D.y - y) / (m.ly - y);
   const q = toTrack(x + (m.lx - x) * t, z + (m.lz - z) * t);
   const l = q.lat - TRK.HW;
-  return l > TRYB.dachOd && l < TRYB.dachDo && podDachem(q.s) ? 0.09 : POZA;
+  return l > D.od && l < D.do && D.nad(mod(q.s, TRK.L)) ? 0.09 : POZA;
 }
 
 /* ---------- KIBICE ----------
@@ -452,18 +443,10 @@ function budujMurawe() {
   return mesh;
 }
 
-/* ---------- CAŁOŚĆ ---------- */
-function budujStadion(root) {
-  const dodaj = (m, kolej) => { m.renderOrder = kolej; root.add(m); };   // patrz zbudujSwiat
-  const kl = G.klubGosp, T = TRYB, HW = TRK.HW, L = TRK.L;
-  Swiatlo.ustawMaszty(TRK.S, TRK.R);
-  Swiatlo.otoczenie();
-
-  dodaj(budujMurawe(), 2);
-
-  const beton = new Wypiek(), gladkie = new Wypiek(), krzesla = new Wypiek(), rekl = new Wypiek();
-  const BET = linKolor('#8f8d88'), BIEL = [0.72, 0.71, 0.68], STAL = linKolor('#8b939b');
-
+/* ---------- WSPÓLNE DLA WSZYSTKICH STADIONÓW ---------- */
+const BIEL_REKLAM = [0.72, 0.71, 0.68];
+function budujKrawedzieToru(gladkie, rekl) {
+  const HW = TRK.HW, L = TRK.L;
   // --- krawężnik: biała, betonowa opaska z odlewów po 1,5 m, każdy trochę inaczej zabrudzony ---
   const ileK = Math.round((TRK.LEN_INNER) / 1.5 / 2) * 2;
   for (let i = 0; i < ileK; i++) {
@@ -493,26 +476,70 @@ function budujStadion(root) {
         const ab = d === 0 ? 0.80 : 1, bb = d === DZ - 1 ? 0.80 : 1;      // ciemniejsze łączenia modułów
         rekl.czworokat([{ x: pa0.x, y: y0 + ha, z: pa0.z, u: uA, v: vA, ao: a0 * ab }, { x: pb0.x, y: y0 + hb, z: pb0.z, u: uB, v: vA, ao: a0 * bb },
           { x: pb1.x, y: y1 + hb, z: pb1.z, u: uB, v: vB, ao: a1 * bb }, { x: pa1.x, y: y1 + ha, z: pa1.z, u: uA, v: vB, ao: a1 * ab }],
-          [-pa0.hz * nl, ny, pa0.hx * nl], BIEL);
+          [-pa0.hz * nl, ny, pa0.hx * nl], BIEL_REKLAM);
       }
     }
   }
   wstegaWyp(gladkie, 0, L, tM + 0.42, 0, tM + 0.42, 1.27, OD_TORU, { barwa: linKolor('#2b3036') });      // tył bandy
+}
+function budujMaszty(root, gladkie, slup) {
+  // --- maszty oświetleniowe ---
+  const krat = new THREE.MeshBasicMaterial({ color: 0x6d757d });
+  const glowice = [];
+  lampyMasztow.length = 0;
+  Swiatlo.maszty.forEach(ms => {
+    const { x, z } = ms, kat = Math.atan2(-x, -z);
+    if (slup) {                                       // gładki, zwężany słup z podestem i ramionami pod lampy
+      const t = rura(0.30, 0.62, 33, krat, 10); t.position.set(x, 16.5, z); gladkie.siatka(t);
+      gladkie.pudlo(x, 26.6, z, 3.4, 0.14, 1.7, kat, linKolor('#8a9199'));
+      for (let i = 0; i < 4; i++) gladkie.pudlo(x, 28.6 + i * 1.6, z, 7.2, 0.14, 0.9, kat, linKolor('#59616a'));
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const m = rura(0.13, 0.22, 29, krat, 6);
+        m.position.set(x + (i % 2 ? 1 : -1) * 0.8, 14.5, z + (i < 2 ? 1 : -1) * 0.8); gladkie.siatka(m);
+      }
+      for (let i = 0; i < 12; i++) {
+        const y = 1.5 + i * 2.4;
+        for (const [dx, dz, sx, sz] of [[0, 0.8, 1.6, 0.08], [0, -0.8, 1.6, 0.08], [0.8, 0, 0.08, 1.6], [-0.8, 0, 0.08, 1.6]])
+          gladkie.pudlo(x + dx, y, z + dz, sx, 0.08, sz, 0, [0.16, 0.18, 0.20]);
+      }
+    }
+    gladkie.pudlo(x, 31, z, 8.2, 4.6, 0.7, kat, linKolor('#3d444b'));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 4.2), matWypieku('glowica', { map: texLamp(), color: new THREE.Color(5.2, 5.0, 4.6), vertexColors: false, fog: false }));
+    p.position.set(x + Math.sin(kat) * 0.4, 31, z + Math.cos(kat) * 0.4); p.rotation.order = 'YXZ'; p.rotation.set(0.22, kat, 0);
+    glowice.push(p); root.add(p);
+    const A = Swiatlo.LAMPA, l = new THREE.PointLight(new THREE.Color(A.r, A.g, A.b), A.moc, A.zasieg, 1);
+    l.position.set(ms.lx, ms.ly, ms.lz); root.add(l); lampyMasztow.push(l);
+    Jupitery.dodaj(root, null, x, z);
+  });
+  scalSiatki(root, glowice, {});
+}
+function dodajWypieki(root, w) {
+  const dodaj = (m, kolej) => { m.renderOrder = kolej; root.add(m); };   // kolejność: patrz zbudujSwiat
+  dodaj(w.beton.gotowe(matWypieku('beton', { map: texBeton() })), 6);
+  dodaj(w.gladkie.gotowe(matWypieku('gladkie', {})), 3);
+  dodaj(w.krzesla.gotowe(matWypieku('krzesla', { map: texKrzeslo(), alphaTest: 0.5, side: THREE.DoubleSide })), 5);
+  dodaj(w.rekl.gotowe(matWypieku('reklamy', { map: texReklam() })), 1);
+  dodaj(w.swiecace.gotowe(matWypieku('swiecace', {})), 3);
+}
 
-  // --- siatka ochronna ---
-  const siat = new Wypiek();
-  wstegaWyp(siat, 0, L, tM + 0.45, 1.27, tM + 0.45, 3.5, DO_TORU, { barwa: [1, 1, 1], uM: 0.42, v1: 5.3 });
-  const mS = siat.gotowe(matWypieku('siatka', { map: texSiatka(), transparent: true, opacity: 0.40, side: THREE.DoubleSide, depthWrite: false }));
-  mS.renderOrder = 2;
-  mS.userData.tylkoLepsza = true; mS.visible = !Jakosc.p.prosteMaterialy;
-  root.add(mS);
-  const slup = new THREE.MeshBasicMaterial({ color: 0x59616a });
-  const ileS = Math.round(L / 6);
-  for (let i = 0; i < ileS; i++) {
-    const s = i / ileS * L, p = fromTrack(s, tM + 0.5), m = rura(0.045, 0.045, 3.55, slup, 5);
-    m.position.set(p.x, 1.78 + yTrybun(s), p.z); gladkie.siatka(m);
-  }
-  wstegaWyp(gladkie, 0, L, tM + 0.45, 3.48, tM + 0.45, 3.54, DO_TORU, { barwa: STAL });
+// Główny obiekt gry ma własną bryłę (js/stadion-glowny.js); na wyjazdach jedzie
+// się na stadionach klubowych, budowanych z długości i barw gospodarza.
+function budujStadion(root) {
+  Swiatlo.ustawMaszty(TRK.S, TRK.R);
+  Swiatlo.otoczenie();
+  const m = budujMurawe(); m.renderOrder = 2; root.add(m);
+  (naGlownym() ? budujStadionGlowny : budujStadionKlubowy)(root);
+}
+
+/* ---------- STADION KLUBOWY ---------- */
+function budujStadionKlubowy(root) {
+  dachStadionu = DACH_KLUBOWY;
+  const kl = G.klubGosp, T = TRYB, HW = TRK.HW, L = TRK.L, tM = HW + 0.15;
+  const beton = new Wypiek(), gladkie = new Wypiek(), krzesla = new Wypiek(), rekl = new Wypiek();
+  const BET = linKolor('#8f8d88'), BIEL = [0.72, 0.71, 0.68], STAL = linKolor('#8b939b');
+
+  budujKrawedzieToru(gladkie, rekl);
 
   // --- pas techniczny między bandą a trybuną i teren za stadionem ---
   wstegaWyp(beton, 0, L, tM + 0.42, 0.0, HW + T.start, 0.02, 1, { barwa: linKolor('#54565a'), uM: 6, ao0: 0.6, ao1: 0.55 });
@@ -524,8 +551,6 @@ function budujStadion(root) {
   przygotujTV();
   const wieza = fromTrack(TRK.START_S + 8, HW + 9);
   wstegaWyp(beton, 0, L, HW + T.start, 0, HW + T.start, T.dol, DO_TORU, { barwa: linKolor('#a09d96'), uM: 5, ao0: 0.55, zaslona: zas });
-  for (const h of [0.45, 0.95])                                       // barierka przed pierwszym rzędem
-    wstegaWyp(gladkie, 0, L, HW + T.start + 0.05, T.dol + h, HW + T.start + 0.05, T.dol + h + 0.055, DO_TORU, { barwa: STAL, zaslona: zas });
   for (let k = 0; k < T.rzedy; k++) {
     const l0 = HW + T.start + k * T.glebokosc, l1 = l0 + T.glebokosc, y = T.dol + k * T.stopien;
     wstegaWyp(beton, 0, L, l0, y, l1, y, 1, { barwa: BET, uM: 4, v0: 1, v1: 0, ao0: 1, ao1: 0.42, zaslona: zas });
@@ -587,32 +612,9 @@ function budujStadion(root) {
   }
 
   Kibice.buduj(root, miejsca, kl);
-  Flagi.buduj(root, kl);
+  Flagi.buduj(root, kl, miejsca);
 
-  // --- maszty oświetleniowe ---
-  const krat = new THREE.MeshBasicMaterial({ color: 0x6d757d });
-  const glowice = [];
-  lampyMasztow.length = 0;
-  Swiatlo.maszty.forEach(ms => {
-    const { x, z } = ms, kat = Math.atan2(-x, -z);
-    for (let i = 0; i < 4; i++) {
-      const m = rura(0.13, 0.22, 29, krat, 6);
-      m.position.set(x + (i % 2 ? 1 : -1) * 0.8, 14.5, z + (i < 2 ? 1 : -1) * 0.8); gladkie.siatka(m);
-    }
-    for (let i = 0; i < 12; i++) {
-      const y = 1.5 + i * 2.4;
-      for (const [dx, dz, sx, sz] of [[0, 0.8, 1.6, 0.08], [0, -0.8, 1.6, 0.08], [0.8, 0, 0.08, 1.6], [-0.8, 0, 0.08, 1.6]])
-        gladkie.pudlo(x + dx, y, z + dz, sx, 0.08, sz, 0, [0.16, 0.18, 0.20]);
-    }
-    gladkie.pudlo(x, 31, z, 8.2, 4.6, 0.7, kat, linKolor('#3d444b'));
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 4.2), matWypieku('glowica', { map: texLamp(), color: new THREE.Color(5.2, 5.0, 4.6), vertexColors: false, fog: false }));
-    p.position.set(x + Math.sin(kat) * 0.4, 31, z + Math.cos(kat) * 0.4); p.rotation.order = 'YXZ'; p.rotation.set(0.22, kat, 0);
-    glowice.push(p); root.add(p);
-    const A = Swiatlo.LAMPA, l = new THREE.PointLight(new THREE.Color(A.r, A.g, A.b), A.moc, A.zasieg, 1);
-    l.position.set(ms.lx, ms.ly, ms.lz); root.add(l); lampyMasztow.push(l);
-    Jupitery.dodaj(root, null, x, z);
-  });
-  scalSiatki(root, glowice, {});
+  budujMaszty(root, gladkie, false);
 
   // --- wieża sędziowska: oszklona kabina z zapalonym światłem ---
   {
@@ -623,20 +625,16 @@ function budujStadion(root) {
     swiecace.pudlo(wieza.x, 10.3 + h, wieza.z, 5.0, 2.3, 3.8, kat, [0.85, 0.66, 0.40]);
     for (let i = -2; i <= 2; i++) gladkie.pudlo(wieza.x + i * 1.24, 10.3 + h, wieza.z + przod, 0.09, 2.3, 0.09, 0, linKolor('#2a2e33'));
   }
-  budujTelebim(root, gladkie);
+  budujTelebim(root, gladkie, TRK.SEG2 - Math.PI * TRK.R * 0.5, HW + 21);
 
-  dodaj(beton.gotowe(matWypieku('beton', { map: texBeton() })), 6);
-  dodaj(gladkie.gotowe(matWypieku('gladkie', {})), 3);
-  dodaj(krzesla.gotowe(matWypieku('krzesla', { map: texKrzeslo(), alphaTest: 0.5, side: THREE.DoubleSide })), 5);
-  dodaj(rekl.gotowe(matWypieku('reklamy', { map: texReklam() })), 1);
-  dodaj(swiecace.gotowe(matWypieku('swiecace', {})), 3);
+  dodajWypieki(root, { beton, gladkie, krzesla, rekl, swiecace });
 }
 
 /* ---------- TELEBIM w drugim łuku ---------- */
 const Telebim = { plotno: null, tex: null, stan: '' };
-function budujTelebim(root, w) {
-  const s = TRK.SEG2 - Math.PI * TRK.R * 0.5, p = fromTrack(s, TRK.HW + 21), kat = Math.atan2(-p.x, -p.z);
-  for (const o of [-4, 4]) w.pudlo(p.x + Math.cos(kat) * o, 8, p.z - Math.sin(kat) * o, 0.5, 16, 0.5, kat, linKolor('#5a6168'));
+function budujTelebim(root, w, s, lat, dolNog) {
+  const p = fromTrack(s, lat), kat = Math.atan2(-p.x, -p.z), dn = dolNog || 0;
+  for (const o of [-4, 4]) w.pudlo(p.x + Math.cos(kat) * o, (16 + dn) / 2, p.z - Math.sin(kat) * o, 0.5, 16 - dn, 0.5, kat, linKolor('#5a6168'));
   w.pudlo(p.x, 16.6, p.z, 12.6, 7.0, 0.7, kat, linKolor('#1b1e22'));
   if (!Telebim.tex) {
     Telebim.plotno = plotno(256, 128); Telebim.tex = texZPlotna(Telebim.plotno, false);

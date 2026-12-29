@@ -1,7 +1,7 @@
 
 /* ============================================================================
    ŻUŻEL 3D — silnik gry
-   Fizyka i model toru przetestowane offline (czasy kolejek ~17 s, tor 349 m).
+   Fizyka i model toru przetestowane offline (okrążenie ok. 17 s, tor 330 m).
    ========================================================================= */
 "use strict";
 
@@ -20,7 +20,7 @@ function angWrap(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TA
 
 /* --------------------------------------------------------------------------
    TOR — owal typu "stadion": 2 proste + 2 łuki, jazda w lewo (przeciwnie do
-   wskazówek zegara). Długość mierzona przy krawężniku ~396 m (tor 400-metrowy).
+   wskazówek zegara). Długość mierzona przy krawężniku; wymiary ustawia ustawTor().
    -------------------------------------------------------------------------- */
 const TRK = {
   S: 48,      // połowa długości prostej (prosta = 96 m)
@@ -2565,7 +2565,8 @@ function przewinienie(b, powod) {
 // więc koszt rysowania jest stały niezależnie od ich liczby.
 const Flagi = {
   mesh: null, dane: [], pom: null,
-  buduj(root, kl) {
+  // miejsca: krzesełka z trybun, już przetasowane przez Kibice.buduj
+  buduj(root, kl, miejsca) {
     this.mesh = null; this.dane = [];
     if (!kl) return;
     const ILE = 110;
@@ -2574,13 +2575,10 @@ const Flagi = {
     const im = new THREE.InstancedMesh(g, M({ side: THREE.DoubleSide, roughness: .88 }), ILE);
     const kol = new THREE.Color();
     for (let i = 0; i < ILE; i++) {
-      const st = TRK.L * Math.random();
-      const k = 2 + Math.floor(Math.random() * 7);
-      const q = fromTrack(st, TRK.HW + 4.6 + k * 1.55);
-      if (KAM_TV.some(c => Math.hypot(c.x - q.x, c.z - q.z) < 6)) continue;
+      const q = miejsca[(i * 37) % miejsca.length];
       this.dane.push({
-        x: q.x, y: yTrybun(st) + 1.2 + k * 0.92 + 1.55, z: q.z,
-        obr: Math.atan2(-q.hx, -q.hz), faza: Math.random() * 6.28,
+        x: q.x, y: q.y + 1.55, z: q.z,
+        obr: Math.atan2(-q.nz, q.nx), faza: Math.random() * 6.28,
         tempo: 1.5 + Math.random() * 1.6
       });
       kol.setRGB(...kolorKlubu(i % 2 ? kl.b1 : kl.b2)); im.setColorAt(this.dane.length - 1, kol);
@@ -3001,12 +2999,14 @@ function barwyMeczu(gosp, gosc) {
 }
 
 /* ---------- geometria toru gospodarza ---------- */
-function ustawTor(dlugosc, szerokosc) {
-  if (G.torAktualny && G.torAktualny.dl === dlugosc && G.torAktualny.sz === szerokosc) return;
-  G.torAktualny = { dl: dlugosc, sz: szerokosc };
+// udzial: jaka część okrążenia przypada na proste
+function ustawTor({ dl: dlugosc, sz: szerokosc, udzial = 0.55 }) {
+  const t = G.torAktualny;
+  if (t && t.dl === dlugosc && t.sz === szerokosc && t.udzial === udzial) return;
+  G.torAktualny = { dl: dlugosc, sz: szerokosc, udzial };
   G.torDoPrzebudowy = true;                  // siatki trzeba postawić od nowa
   const HW = clamp(szerokosc / 2, 6.0, 8.5);
-  const p = 0.55;                                       // udział prostych
+  const p = udzial;
   TRK.S = p * dlugosc / 4;
   TRK.HW = HW;
   TRK.R = HW + (1 - p) * dlugosc / (2 * Math.PI);
@@ -3018,7 +3018,12 @@ function ustawTor(dlugosc, szerokosc) {
   TRK.START_S = TRK.SEG1 - Math.min(58, TRK.S * 1.1);
   if (gotowyTor) zbudujSwiat();      // od razu stawiamy siatki pod nową geometrię
 }
-const TOR_BAZOWY = { dl: 349, sz: 14 };
+// Główny tor gry: krótki i szeroki, o łagodnych, długich łukach. Na nim jedzie się
+// w szybkim biegu i w treningu, a w meczu — gdy gospodarzem jest klub, który ma
+// taki obiekt. Pozostałe kluby zachowują swoje wymiary i stadion klubowy.
+const TOR_GLOWNY = { dl: 330, sz: 15, udzial: 0.43 }, GOSP_GLOWNEGO = 'unia-leszno';
+const naGlownym = () => !G.klubGosp || G.klubGosp.id === GOSP_GLOWNEGO;
+const torGospodarza = (k) => k.id === GOSP_GLOWNEGO ? TOR_GLOWNY : { dl: k.dl, sz: k.sz };
 // Nawierzchnia w meczu: świeżo równana na starcie, po dwóch biegach ubita,
 // od piątego wyjeżdżona, a po ósmym równiarka wychodzi na tor i cykl rusza od nowa.
 function stanToruBiegu(nr) {
@@ -3027,7 +3032,7 @@ function stanToruBiegu(nr) {
 }
 const OPIS_TORU = ['świeżo równany', 'po kilku biegach', 'wyjeżdżony'];
 // przy pierwszym uruchomieniu geometria musi zostać zapisana jako aktualna
-G.torAktualny = { dl: TOR_BAZOWY.dl, sz: TOR_BAZOWY.sz };
+ustawTor(TOR_GLOWNY);
 
 /* ---------- stan meczu ---------- */
 function nowyMecz(gospId, goscId, jestemGospodarzem) {
@@ -3801,7 +3806,7 @@ el('wrocDruzyny').addEventListener('click', () => { G.tryb = 'bieg'; pokazEkran(
 el('dalejDruzyny').addEventListener('click', () => {
   G.klubGosp = klubPo(G.wyborGosp);          // barwy i miasto muszą być znane przed przebudową
   G.torDoPrzebudowy = true;
-  ustawTor(klubPo(G.wyborGosp).dl, klubPo(G.wyborGosp).sz);
+  ustawTor(torGospodarza(klubPo(G.wyborGosp)));
   if (G.torDoPrzebudowy) zbudujSwiat();      // gdy geometria się nie zmieniła, i tak odświeżamy oprawę
   malujTor();
   G.mecz = nowyMecz(G.wyborGosp, G.wyborGosc, G.jestemGospodarzem);
@@ -3820,7 +3825,7 @@ el('widokKarta').addEventListener('click', () => przelaczWidok(true));
 el('wbDalej').addEventListener('click', () => przejdzDalej());
 const doMenuZMeczu = () => {
   G.tryb = 'bieg'; G.mecz = null; G.klubGosp = null; G.torDoPrzebudowy = true;
-  ustawTor(TOR_BAZOWY.dl, TOR_BAZOWY.sz);
+  ustawTor(TOR_GLOWNY);
   if (G.torDoPrzebudowy) zbudujSwiat();
   malujTor(); pokazEkran('menu');
 };

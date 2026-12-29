@@ -21,7 +21,7 @@ const Jakosc = (() => {
     niska: {
       antialias: false, pikseleMax: 1, skalaMin: 0.55,
       cienie: false, cienMapa: 0, cienZasieg: 0, cienieMiekkie: false,
-      kibice: 2400,
+      kibice: 3400,
       grudy: 0.45,             // ułamek cząstek ziemi spod koła
       kurz: 0,                 // chmury kurzu za motocyklami
       poswiata: true, snopy: false, gwiazdy: 140,
@@ -34,7 +34,7 @@ const Jakosc = (() => {
     srednia: {
       antialias: false, pikseleMax: 1.5, skalaMin: 0.7,
       cienie: true, cienMapa: 1024, cienZasieg: 38, cienieMiekkie: false,
-      kibice: 5200,
+      kibice: 6500,
       grudy: 0.75, kurz: 140,
       poswiata: true, snopy: true, gwiazdy: 140,
       model3d: true,
@@ -45,7 +45,7 @@ const Jakosc = (() => {
     wysoka: {
       antialias: true, pikseleMax: 2, skalaMin: 0.75,
       cienie: true, cienMapa: 2048, cienZasieg: 46, cienieMiekkie: true,
-      kibice: 7600,
+      kibice: 8800,
       grudy: 1, kurz: 260,
       poswiata: true, snopy: true, gwiazdy: 140,
       model3d: true,
