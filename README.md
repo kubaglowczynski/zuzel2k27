@@ -169,15 +169,30 @@ W łuku motocykl jest rysowany do 0,34 rad bardziej bokiem, niż liczy fizyka.
 - **technika** (50 razy na sekundę) prowadzi motocykl po wybranej ścieżce:
   pilnuje kierunku, kąta ślizgu i prędkości, a na wejściu w łuk wytraca jej
   nadmiar, rzucając maszynę bokiem;
-- **taktyka** (10 razy na sekundę) porównuje kilka linii od krawężnika po bandę:
-  gdzie jest przyczepność, kto blokuje, za kim leci struga ziemi, kto siedzi na
-  kole. Stąd ataki po małej i po dużej, przymykanie ścieżki i jazda parą w meczu.
+- **taktyka** (10 razy na sekundę) wybiera jeden z sześciu sposobów przejechania
+  łuku (`PLANY`: od krawężnika, przez ścięcie, po jazdę pod bandą). Patrzy, gdzie
+  jest przyczepność, kto blokuje, za kim leci struga ziemi i kto siedzi na kole.
+  Po każdym łuku ocenia tor od nowa, a kto słabiej go czyta, ten częściej się
+  myli. W obrębie ścieżki koło schodzi jeszcze na najbliższą kępę ziemi.
 
 Spod taśmy każdy trzyma swoje pole aż do pierwszego łuku. Co któryś łuk zdarza
-się błąd, z rzadka upadek (ok. 2% przejazdów). Wszystkie liczby są w stałej `AI`
+się błąd, z rzadka upadek (ok. 2-3% przejazdów). Wszystkie liczby są w stałej `AI`
 na początku pliku; najprostsze pokrętła to `tempo` (szybkość rywali), `nawyk`
-(jak mocno trzymają się ulubionej ścieżki) i `bledy`. Ten sam kod liczy biegi
+(jak mocno trzymają się ulubionej ścieżki), `tor` (jak bardzo liczy się dla nich
+przyczepność) i `bledy`. Ten sam kod, z tym samym krokiem fizyki, liczy biegi
 symulowane w meczu.
+
+### Umiejętności i forma w meczu
+
+Siła zawodnika z tabeli klubu decyduje, jak blisko granicy jedzie w łuku. Do tego
+dochodzi forma (`FORMA` w `js/gra.js`): dzień konia albo słabszy bieg losowany raz
+na bieg. W symulowanych meczach najsilniejszy w biegu wygrywa ok. 40% biegów,
+a najsłabszy ok. 15%.
+
+Gracz jedzie zawodnikiem, którego wybrał (`umiejetnosciGracza`): siła daje
+przyczepność, start pierwsze metry, ślizg to, ile wybacza motocykl, a czytanie
+toru stratę na wyślizganej ścieżce. Rywale zostawiają sobie zapas, więc dobrą jazdą
+wygra się każdym, ale najsłabszym trzeba pojechać niemal bezbłędnie.
 
 ### Start
 
@@ -218,6 +233,12 @@ W meczu na wyjeździe gra stawia stadion klubowy z długością toru i barwami
 gospodarza. Na żadnym nie ma siatki ani barierek nad bandami.
 
 ### Nawierzchnia
+
+W meczu tor żyje (`Surface` i `TOR` w `js/gra.js`). Przed pierwszym biegiem i potem
+co trzy biegi (`CO_ILE_ROWNANIE`) wyjeżdża równiarka i tor trzyma wszędzie tak samo.
+Każdy przejazd zdziera ziemię ze ścieżki i odrzuca ją na zewnątrz, gdzie zbiera się
+w kępach: to punkty przyczepności. Kolejny bieg zaczyna się na tym, co zostawił
+poprzedni, także gdy był symulowany. Mapę przyczepności widać na planszy przed biegiem.
 
 Barwy pochodzą z nagrania prawdziwego toru: szarobrązowy łupek, ciemniejszy tam,
 gdzie leży luźny materiał, a popielaty na twardej, wyjeżdżonej ścieżce. Do tego

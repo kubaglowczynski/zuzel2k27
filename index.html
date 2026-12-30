@@ -116,8 +116,8 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
         <h3>Stan toru</h3>
         <div class="opcje" id="tor">
           <button class="opcja" data-v="0">Świeżo równany<small>równa przyczepność</small></button>
-          <button class="opcja" data-v="1" aria-pressed="true">Po kilku biegach<small>dołek i kożuch</small></button>
-          <button class="opcja" data-v="2">Wyjeżdżony<small>ślisko przy krawężniku</small></button>
+          <button class="opcja" data-v="1" aria-pressed="true">Po kilku biegach<small>pierwsze ścieżki i kępy</small></button>
+          <button class="opcja" data-v="2">Wyjeżdżony<small>trzeba szukać ziemi</small></button>
         </div>
       </div>
       <div class="grupa">
@@ -245,7 +245,9 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 <div id="planszaBiegu" class="ekran" hidden><div class="ekWrap">
   <h2 id="pbTytul"></h2>
   <p id="pbWynik" class="tablicaWyniku"></p>
-  <p class="ekPod">Wybierz, którym ze swoich zawodników pojedziesz. Drugiego poprowadzi bot.</p>
+  <p class="ekPod">Wybierz, którym ze swoich zawodników pojedziesz. Motocykl jedzie tak, jak pozwalają na to jego umiejętności: słabszym też da się wygrać, ale jest trudniej. Drugiego poprowadzi bot.</p>
+  <div class="pbTor"><canvas id="pbMapa" width="440" height="220"></canvas>
+    <p><span id="pbTor"></span><small><i class="mT"></i>trzyma lepiej <i class="mS"></i>ślisko</small></p></div>
   <div id="pbLista" class="pbLista"></div>
   <div class="przyciski" id="pbAkcje"></div>
 </div></div>
@@ -466,9 +468,15 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 .pbLista{display:grid;gap:7px;margin:12px 0}
 .pbZaw{display:flex;align-items:center;gap:11px;background:#101922;border:1px solid #22303d;padding:9px 11px}
 .pbZaw.ja{border-color:var(--jupiter)}
-.pbKask{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+.pbKask{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
   font:700 15px var(--disp);color:rgba(0,0,0,.65);border:2px solid rgba(0,0,0,.35)}
 .pbOpis b{display:block;font-size:15px}
+.pbOpis .pbStat{display:block;margin-top:2px}.pbStat b{display:inline;font-size:12px;color:#dfe7ee}
+@media(max-width:600px){.pbZaw{flex-wrap:wrap}.pbOpis{flex:1 1 70%}.pbZaw .wybierzZaw{flex:1 1 100%}.pbTor{flex-direction:column;align-items:flex-start;gap:8px}}
+.sLatwo{color:#7ee08e}.sRowno{color:#ffe7bc}.sTrudno{color:#ffb066}.sBardzo{color:#ff7d6b}
+.pbTor{display:flex;align-items:center;gap:14px;margin:10px 0}.pbTor canvas{width:220px;height:110px;flex:none}
+.pbTor p{margin:0;font-size:13px;line-height:1.45;color:#c9d4dd;text-align:left}.pbTor small{display:block;margin-top:6px;color:#8fa0ae}
+.pbTor i{display:inline-block;width:10px;height:10px;margin:0 5px 0 0;border-radius:2px}.pbTor .mT{background:#2eb252}.pbTor .mS{background:#d84434;margin-left:12px}
 .pbOpis em{font-style:normal;font-size:11.5px;color:#8fa0ae}
 .tablicaWyniku{font-family:var(--disp);font-size:22px;text-align:center;color:#9fb0bf;margin:10px 0}
 .tablicaWyniku b{color:#e6edf3;font-size:28px}

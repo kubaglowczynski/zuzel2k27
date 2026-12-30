@@ -91,74 +91,102 @@ function raceProgress(s) { return mod(s - TRK.START_S, TRK.L); }
 
 /* --------------------------------------------------------------------------
    NAWIERZCHNIA — siatka stanu toru.
-   dirt   = warstwa luźnej ziemi (przyczepność w "bandzie"/kożuchu)
-   polish = wypolerowana, twarda ścieżka ("blue groove") — mniej czepna
-   Zawodnicy zdzierają ziemię z linii jazdy i wyrzucają ją na zewnątrz.
+   dirt   = warstwa luźnej ziemi: to ona trzyma
+   polish = wypolerowana, twarda ścieżka ("blue groove") — śliska
+   rut    = koleina
+
+   Po równaniu tor trzyma wszędzie tak samo. Każdy przejazd zdziera ziemię ze
+   ścieżki i odrzuca ją za koło, na zewnątrz. Nie sypie się równo: zostają kępy,
+   czyli punkty przyczepności, które zawodnicy wyszukują i z których korzystają.
+   Dosypana ziemia przykrywa też wcześniejszą, śliską ścieżkę.
    -------------------------------------------------------------------------- */
 const NS = 192, NL = 22;
+const TOR = {
+  ziemia: 0.50,             // warstwa po równaniu
+  sufit: 0.68,              // tyle ziemi najwyżej leży na środku toru; więcej zbiera się tylko pod bandą
+  tempo: 0.75,              // jak szybko tor się zużywa: po trzech biegach różnice są duże
+  odrzut: [0, .10, .30, .30, .20, .10]   // gdzie spada ziemia, w komórkach (ok. 0,7 m) na zewnątrz
+};
 class Surface {
   constructor(seed = 1) {
     this.dirt = new Float32Array(NS * NL);
     this.polish = new Float32Array(NS * NL);
     this.rut = new Float32Array(NS * NL);
-    let r = seed;
-    const rnd = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    this.kepy = new Float32Array(NS * NL);
+    let r = seed & 0x7fffffff;
+    this.los = () => (r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const rnd = this.los;
+    // kępy: plamy ok. 7 m wzdłuż toru i 2 m w poprzek, w które ziemia sypie się chętniej
+    const A = 48, B = 8, w = new Float32Array(A * B);
+    for (let i = 0; i < w.length; i++) w[i] = rnd();
     for (let i = 0; i < NS; i++) for (let j = 0; j < NL; j++) {
-      const v = j / (NL - 1);
-      // świeżo przygotowany tor: równa warstwa, minimalnie grubsza przy bandzie
-      this.dirt[i * NL + j] = 0.52 + 0.10 * v + 0.05 * (rnd() - 0.5);
+      const a = i / NS * A, b = j / NL * (B - 1), a0 = a | 0, b0 = b | 0, fa = smooth(a - a0), fb = smooth(b - b0), a1 = (a0 + 1) % A;
+      const n = lerp(lerp(w[a0 * B + b0], w[a1 * B + b0], fa), lerp(w[a0 * B + b0 + 1], w[a1 * B + b0 + 1], fa), fb);
+      this.kepy[i * NL + j] = 0.15 + 1.7 * n;
+      this.dirt[i * NL + j] = TOR.ziemia + 0.02 * (rnd() - 0.5);
     }
   }
-  // stan przed biegiem: 0 = świeżo równany, 1 = po serii biegów (wyjeżdżony dołek + kożuch)
+  // Tor po biegach, których nikt nie jechał (wybór w menu): w = 1 to trzy biegi.
+  // Zużywa go ta sama funkcja co prawdziwe przejazdy, po ścieżkach rywali.
   preWear(w) {
-    if (w <= 0) return;
-    for (let i = 0; i < NS; i++) for (let j = 0; j < NL; j++) {
-      const v = j / (NL - 1);                       // 0 = krawężnik, 1 = banda
-      const groove = Math.exp(-Math.pow((v - 0.30) / 0.17, 2));   // wyjeżdżona ścieżka
-      const cushion = Math.pow(clamp((v - 0.62) / 0.38, 0, 1), 1.5);
-      const k = i * NL + j;
-      this.polish[k] = Math.min(1, this.polish[k] + w * 0.78 * groove);
-      this.rut[k] = Math.min(1, this.rut[k] + w * 0.55 * groove);
-      this.dirt[k] = clamp(this.dirt[k] - w * 0.34 * groove + w * 0.46 * cushion, 0, 1.05);
+    const przejazdy = Math.round(w * 30), krok = TRK.L / NS;
+    for (let n = 0; n < przejazdy; n++) {
+      const p = PLANY[Math.floor(this.los() * PLANY.length)], f = this.los() * TAU, g = (this.los() - 0.5) * 1.2;
+      for (let i = 0; i < NS; i++) {
+        const s = (i + 0.5) * krok, luk = trackPos(s).k > 0;
+        this.pass(s, clamp(liniaAI(s, p) + g + 0.5 * Math.sin(i * 0.13 + f), -TRK.HW + 0.6, TRK.HW - 0.8), luk ? 0.40 : 0.08, luk ? 0.6 : 0.85, krok / 21);
+      }
     }
+  }
+  kopia() {
+    const k = Object.create(Surface.prototype);
+    for (const n of ['dirt', 'polish', 'rut', 'kepy']) k[n] = this[n].slice();
+    k.los = this.los; return k;
   }
   idx(s, lat) {
     const i = clamp(Math.floor(mod(s, TRK.L) / TRK.L * NS), 0, NS - 1);
     const j = clamp(Math.floor((lat + TRK.HW) / (2 * TRK.HW) * NL), 0, NL - 1);
     return i * NL + j;
   }
-  // współczynnik przyczepności 0.62..1.16
+  chwyt(k) { return 0.86 + 0.42 * Math.min(this.dirt[k], 0.95) - 0.40 * this.polish[k] - 0.09 * this.rut[k]; }
+  // współczynnik przyczepności 0.62..1.22, płynny między komórkami siatki
   grip(s, lat) {
-    const k = this.idx(s, lat);
-    const d = this.dirt[k], p = this.polish[k];
-    return clamp(0.84 + 0.42 * Math.min(d, 0.95) - 0.40 * p - 0.09 * this.rut[k], 0.62, 1.22);
+    const a = mod(s, TRK.L) / TRK.L * NS - 0.5, b = clamp((lat + TRK.HW) / (2 * TRK.HW) * NL - 0.5, 0, NL - 1.001);
+    const a0 = Math.floor(a), b0 = Math.floor(b), i0 = mod(a0, NS) * NL + b0, i1 = mod(a0 + 1, NS) * NL + b0;
+    return clamp(lerp(lerp(this.chwyt(i0), this.chwyt(i1), a - a0), lerp(this.chwyt(i0 + 1), this.chwyt(i1 + 1), a - a0), b - b0), 0.62, 1.22);
   }
   // Głębokość luźnego materiału: 0 na ubitym torze, 1 w usypanym kożuchu przy
   // bandzie. Służy wyłącznie do naliczania oporu jazdy tą ścieżką.
   oporLuzu(s, lat) {
     const d = this.dirt[this.idx(s, lat)];
-    // Próg 0.74 był tak wysoki, że kara włączała się dopiero w ostatnich
-    // 60 cm przed bandą, a na świeżo równanym torze wcale. Przy 0.68 obejmuje
-    // cały kożuch, ale na świeżym torze (ziemia 0.59-0.64) nadal daje zero —
-    // i słusznie, bo tam nie ma się w co wkopać.
+    // Próg 0.68 to jednocześnie sufit ziemi na środku toru (TOR.sufit), więc
+    // karę daje tylko prawdziwy kożuch pod bandą, a nigdy punkt przyczepności.
     return clamp((d - 0.68) / 0.22, 0, 1);
   }
   bump(s, lat) { const k = this.idx(s, lat); return this.rut[k] * 0.7 + Math.max(0, this.dirt[k] - 0.75) * 0.9; }
-  // przejazd motocykla: poleruje ścieżkę, zdziera ziemię i wyrzuca ją na zewnątrz
+  // przejazd motocykla: poleruje ścieżkę, zdziera ziemię i odrzuca ją na zewnątrz
   pass(s, lat, slide, drive, dt) {
     const i = clamp(Math.floor(mod(s, TRK.L) / TRK.L * NS), 0, NS - 1);
-    const jf = (lat + TRK.HW) / (2 * TRK.HW) * NL;
-    const j = clamp(Math.floor(jf), 0, NL - 1);
-    const k = i * NL + j;
-    const work = dt * (0.55 + 1.7 * slide) * (0.35 + 0.95 * drive);
-    const scrub = Math.min(this.dirt[k], work * 0.85);
-    this.dirt[k] -= scrub;
-    this.polish[k] = Math.min(1, this.polish[k] + work * 0.62);
-    this.rut[k] = Math.min(1, this.rut[k] + work * 0.34);
-    const jo = Math.min(NL - 1, j + 2 + (slide > 0.45 ? 1 : 0));
-    this.dirt[i * NL + jo] = Math.min(1.05, this.dirt[i * NL + jo] + scrub * 0.80);
-    if (j > 0) this.polish[i * NL + (j - 1)] = Math.min(1, this.polish[i * NL + (j - 1)] + work * 0.20);
-    if (j < NL - 1) this.polish[k + 1] = Math.min(1, this.polish[k + 1] + work * 0.20);
+    const jf = clamp((lat + TRK.HW) / (2 * TRK.HW) * NL, 0, NL - 0.001), j = Math.floor(jf), f = jf - j;
+    const praca = dt * (0.55 + 1.7 * slide) * (0.35 + 0.95 * drive) * TOR.tempo;
+    // opona w ślizgu bierze pas szerokości trzech komórek
+    let zdarte = 0;
+    for (let n = -1; n <= 1; n++) {
+      if (j + n < 0 || j + n >= NL) continue;
+      const k = i * NL + j + n, w = praca * (n === 0 ? 0.62 : n < 0 ? 0.42 * (1 - f) + 0.08 : 0.42 * f + 0.08);
+      const z = Math.min(this.dirt[k], w * 0.85);
+      this.dirt[k] -= z; zdarte += z;
+      this.polish[k] = Math.min(1, this.polish[k] + w * 0.72);
+      this.rut[k] = Math.min(1, this.rut[k] + w * 0.34);
+    }
+    const w = mod(i - 2, NS) * NL;                                       // ziemia leci do tyłu i na zewnątrz
+    for (let n = 1; n < TOR.odrzut.length; n++) {
+      const q = Math.min(NL - 1, j + n), k = w + q, v = q / (NL - 1);
+      const sufit = v < 0.74 ? TOR.sufit : lerp(TOR.sufit, 0.92, Math.pow((v - 0.74) / 0.26, 1.5));
+      const d = Math.min(zdarte * TOR.odrzut[n] * this.kepy[k], Math.max(0, sufit - this.dirt[k]));
+      this.dirt[k] += d;
+      this.polish[k] *= 1 - Math.min(0.5, zdarte * TOR.odrzut[n] * this.kepy[k] * 1.6);     // przysypana ścieżka znów trzyma
+    }
   }
 }
 
@@ -236,7 +264,10 @@ class Bike {
     const tr = toTrack(this.x, this.z); this.s = tr.s; this.lat = tr.lat;
     const grip = surf.grip(tr.s, tr.lat);
     const onGrass = tr.lat < -TRK.HW - 0.25 || tr.lat > TRK.HW + 0.25;
-    const mu = P.mu * grip * (onGrass ? 0.42 : 1) * (this.gripMul || 1);
+    // Umiejętności zawodnika, którego prowadzi gracz (umiejetnosciGracza): słabszy
+    // wyciąga z opony mniej, a na śliskiej ścieżce traci jeszcze więcej.
+    const g = this.um ? this.um.chwyt * (grip - this.um.gubi * Math.max(0, 1.02 - grip)) : grip;
+    const mu = P.mu * g * (onGrass ? 0.42 : 1) * (this.gripMul || 1);
 
     // --- silnik / sprzęgło ---
     const ww = this.u / P.rW * (1 + this.spin);
@@ -402,13 +433,13 @@ const ZAWODNICY = [
   { imie: 'Marek Rydz', kraj: 'Pole A — przy krawężniku', styl: 0.10, skill: 1.00, aggro: 0.55, adapt: 0.55,
     opis: 'Startowiec. Wychodzi spod taśmy jak z procy i zamyka dołek przy krawężniku.',
     stat: { Start: 0.94, Ślizg: 0.62, Banda: 0.34 }, kevlar: '#c62828', pas: '#f7d54a' },
-  { imie: 'Igor Sowa', kraj: 'Pole B — ścieżka środkowa', styl: 0.34, skill: 0.985, aggro: 0.70, adapt: 0.85,
+  { imie: 'Igor Sowa', kraj: 'Pole B — ścieżka środkowa', styl: 0.34, skill: 0.995, aggro: 0.70, adapt: 0.85,
     opis: 'Czyta tor lepiej niż ktokolwiek. Przekłada się tam, gdzie została ziemia.',
     stat: { Start: 0.66, Ślizg: 0.84, Banda: 0.66 }, kevlar: '#1c3f8f', pas: '#8fd0ff' },
   { imie: 'Adam Wilga', kraj: 'Pole C — druga ścieżka', styl: 0.56, skill: 0.99, aggro: 0.82, adapt: 0.70,
     opis: 'Walczy do końcowej prostej. Wchodzi kołem w koło i nie odpuszcza pierwszego łuku.',
     stat: { Start: 0.72, Ślizg: 0.78, Banda: 0.80 }, kevlar: '#e8e8e6', pas: '#2b2b2b' },
-  { imie: 'Kamil Rosa', kraj: 'Pole D — po bandzie', styl: 0.78, skill: 1.00, aggro: 0.62, adapt: 0.60,
+  { imie: 'Kamil Rosa', kraj: 'Pole D — po bandzie', styl: 0.78, skill: 0.985, aggro: 0.62, adapt: 0.60,
     opis: 'Specjalista od kożucha. Objeżdża po zewnętrznej tam, gdzie inni tracą przyczepność.',
     stat: { Start: 0.52, Ślizg: 0.92, Banda: 0.96 }, kevlar: '#c8a200', pas: '#1a1a1a' }
 ];
@@ -1003,18 +1034,20 @@ function malujTor() {
   const d8 = imKom.data;
   for (let i = 0; i < NS; i++) for (let j = 0; j < NL; j++) {
     const k = i * NL + j, o = (j * NS + i) * 4;
-    const d = Math.min(S.dirt[k], 1), p = S.polish[k], r = S.rut[k];
+    // Barwa przesadza z różnicami (fizyka liczy surowe wartości): gracz ma z motocykla
+    // zobaczyć, gdzie leży ziemia, a gdzie tor jest wyślizgany.
+    const d = clamp(0.55 + (S.dirt[k] - TOR.ziemia) * 2.4, 0, 1), p = Math.min(1, S.polish[k] * 2.1), r = Math.min(1, S.rut[k] * 1.6);
     // Barwy z nagrania prawdziwego toru: szarobrązowy łupek. Luźny materiał jest
     // ciemniejszy i cieplejszy (wilgotny od spodu), a wyjeżdżona ścieżka twarda,
     // wyschnięta i popielata. Różnica ma być czytelna, bo mówi, gdzie jest przyczepność.
-    let R = 158 - 40 * d, Gc = 143 - 43 * d, B = 129 - 46 * d;
-    R = lerp(R, 172, p); Gc = lerp(Gc, 164, p); B = lerp(B, 154, p);
+    let R = 174 - 70 * d, Gc = 159 - 72 * d, B = 145 - 75 * d;
+    R = lerp(R, 190, p); Gc = lerp(Gc, 182, p); B = lerp(B, 171, p);
     const kol = 1 - 0.13 * r; R *= kol; Gc *= kol; B *= kol;
     // świeżo polane miejsca są ciemniejsze i mają połysk
     const mk = wilgoc[k], c = 1 - 0.20 * mk; R *= c; Gc *= c; B *= c;
     d8[o] = R + od.r; d8[o + 1] = Gc + od.g; d8[o + 2] = B + od.b; d8[o + 3] = 255;
     // szorstkość (kanał G czyta three.js): luźna ziemia matowa, ubity dołek gładszy
-    szorstDane[o] = szorstDane[o + 1] = szorstDane[o + 2] = clamp(248 - 92 * p + 8 * d - 82 * mk, 0, 255); szorstDane[o + 3] = 255;
+    szorstDane[o] = szorstDane[o + 1] = szorstDane[o + 2] = clamp(248 - 100 * p + 8 * d - 82 * mk, 0, 255); szorstDane[o + 3] = 255;
   }
   texSzorst.needsUpdate = true;
   xKom.putImageData(imKom, 0, 0);
@@ -1025,7 +1058,7 @@ function malujTor() {
   // wyglądał identycznie, choć przyczepność zmieniała się co kilka biegów.
   let zuzycie = 0;
   for (let k = 0; k < S.polish.length; k++) zuzycie += S.polish[k];
-  zuzycie = clamp(zuzycie / S.polish.length * 2.6, 0, 1);
+  zuzycie = clamp(zuzycie / S.polish.length * 7, 0, 1);
   if (zuzycie < 0.92) {
     xTor.globalAlpha = 0.15 * (1 - zuzycie);
     xTor.drawImage(cRowniarka, 0, 0);
@@ -2298,8 +2331,8 @@ function budujBieg(krotko) {
   // usuń poprzednie modele
   G.bikes.forEach(b => { if (b.model) swiat.remove(b.model); });
   G.bikes = [];
-  G.surf = new Surface((Math.random() * 1e6) | 0);
-  G.surf.preWear(STANY_TORU[G.tryb === 'mecz' ? stanToruBiegu(G.mecz.bieg) : G.stanToru]);
+  if (G.tryb === 'mecz') G.surf = G.mecz.torBiegu = torMeczu(G.mecz, G.mecz.bieg);
+  else { G.surf = new Surface((Math.random() * 1e6) | 0); G.surf.preWear(STANY_TORU[G.stanToru]); }
   xSlady.clearRect(0, 0, TXW, TXH);
   Kurz.wyczysc();
   malujTor();
@@ -2313,7 +2346,7 @@ function budujBieg(krotko) {
         gracz: o.numer === G.mecz.mojNumer, zaw2: o.zaw, gospodarz: o.gospodarz,
         kevlar: o.gospodarz ? G.mecz.barwy.gosp : G.mecz.barwy.gosc,
         pas: o.gospodarz ? G.mecz.barwy.gospA : G.mecz.barwy.goscA,
-        par: parametryZaw(o.zaw)
+        par: parametryZaw(o.zaw, o.numer === G.mecz.mojNumer ? 0 : formaBiegu(G.mecz, G.mecz.bieg, o.zaw))
       }))
     : ZAWODNICY.map((z, i) => ({
         idx: i, pole: i, kask: KASKI[i], numer: i + 1,
@@ -2331,6 +2364,10 @@ function budujBieg(krotko) {
       assist: gracz ? poz.asysta : 1.0,
       tol: gracz ? poz.tol : (o.par.tolSlizgu || 1.0)
     });
+    if (gracz && G.tryb !== 'trening') {
+      b.um = umiejetnosciGracza(o.zaw2 || { s: 100 * o.par.skill, st: 100 * z.stat.Start, sl: 100 * z.stat['Ślizg'], ct: 100 * z.adapt });
+      b.assist *= b.um.asysta; b.tol *= b.um.tol;
+    }
     b.gracz = gracz; b.zaw = z; b.zaw2 = o.zaw2; b.kask = o.kask;
     b.numerMeczowy = o.numer; b.gospodarz = o.gospodarz; b.obs = o;
     b.reakcja = o.par.reakcja;
@@ -2603,7 +2640,7 @@ function krokFizyki(dt) {
         b.startOceniony = b.rpm;
         // Obroty przy puszczeniu decydują, ile napędu trafi w tor przez pierwszą sekundę.
         const r = b.rpm;
-        if (r > 8500 && r < 10500) { b.gripMul = 1.07; b.gripDo = G.t + 1.3; b.zryw = 1.1; pokazKomunikat('DOBRY START', '', 1400); }
+        if (r > 8500 && r < 10500) { b.gripMul = b.um ? b.um.start : 1.07; b.gripDo = G.t + 1.3; b.zryw = 1.1; pokazKomunikat('DOBRY START', '', 1400); }
         else if (r <= 8500) {
           const q = clamp((r - 3000) / 5500, 0, 1);
           b.gripMul = lerp(0.60, 0.95, q); b.gripDo = G.t + 0.9; b.zryw = lerp(0.35, 0.9, q);
@@ -3145,9 +3182,9 @@ function koniecBieguMeczu() {
 function dokonczBieg() {
   if (G.faza !== 'jazda' && G.faza !== 'meta') return;
   el('dokonczBtn').hidden = true;
-  const KROK = 1 / 120;
+  const KROK = DT;
   let n = 0;
-  while ((G.faza === 'jazda' || G.faza === 'meta') && n < 120 * 180) {
+  while ((G.faza === 'jazda' || G.faza === 'meta') && n < 200 * 180) {
     G.t += KROK; krokFizyki(KROK); aktualizujFaze(KROK); n++;
   }
 }
@@ -3178,13 +3215,28 @@ const POLE_IDX = { A: 0, B: 1, C: 2, D: 3 };
 
 const klubPo = id => KLUBY.find(k => k.id === id);
 
-// siła 1-100 -> tempo AI. Kompresja 13% wyznaczona pomiarowo: przy niej najlepszy
-// zawodnik zdobywa 9-12 pkt z czterech startów, a mecze kończą się 39:39 do 50:28.
+// siła 1-100 -> jaką częścią granicznej prędkości zawodnik jedzie w łuku. Kompresja
+// 13% wyznaczona pomiarowo razem z FORMA: faworyt wygrywa najczęściej, ale nie zawsze.
 const skillZ = s => 1.00 - ((100 - s) / 100) * 0.13;
 
-function parametryZaw(z) {
+// FORMA. Tabela mówi, jak zawodnik jeździ zwykle, a żużel żyje z niespodzianek:
+// jednemu od rana wszystko pasuje, inny trafia z ustawieniem motocykla akurat na
+// ten bieg. Liczby są w punktach siły. Losuje się raz na bieg, więc powtórka
+// biegu niczego nie zmienia.
+const FORMA = { dzien: 5, bieg: 8, blysk: 0.15, blyskIle: [18, 36], wpadka: 0.08, wpadkaIle: [10, 22] };
+function formaBiegu(m, nr, zaw) {
+  const d = m.dzien[zaw.id] = m.dzien[zaw.id] ?? FORMA.dzien * luzAI() * 2;
+  const b = m.forma[nr] = m.forma[nr] || {};
+  if (b[zaw.id] === undefined) {
+    const r = Math.random(), ile = k => lerp(k[0], k[1], Math.random());
+    b[zaw.id] = FORMA.bieg * luzAI() * 2 + (r < FORMA.blysk ? ile(FORMA.blyskIle) : r > 1 - FORMA.wpadka ? -ile(FORMA.wpadkaIle) : 0);
+  }
+  return d + b[zaw.id];
+}
+
+function parametryZaw(z, forma = 0) {
   return {
-    skill: skillZ(z.s),
+    skill: skillZ(clamp(z.s + forma, 15, 106)),
     style: clamp(z.sj / 100, 0.03, 0.97),
     aggro: z.ag / 100,
     adapt: z.ct / 100,
@@ -3195,6 +3247,18 @@ function parametryZaw(z) {
     // Zmierzone w biegu z kolizjami: 1,20 daje 4%, 1,30 daje 2%. Pasmo 1,16-1,32
     // trzyma całą stawkę w tym przedziale, a słabszy w ślizgu wywraca się częściej.
     tolSlizgu: 1.16 + z.sl / 100 * 0.16
+  };
+}
+
+// GRACZ JEDZIE ZAWODNIKIEM, A NIE OBOK NIEGO. Siła wybranego zawodnika zmniejsza
+// przyczepność, czyli granicę, do której w ogóle da się pojechać. Liczby dobrane
+// pomiarowo: najlepszym wygrywa się często, najsłabszym w lidze rzadko, ale można.
+//   siła -> prędkość w łuku i wyjście z niego      start -> pierwsze metry po taśmie
+//   ślizg -> ile wybacza motocykl w uślizgu        tor -> strata na wyjeżdżonej ścieżce
+function umiejetnosciGracza(z) {
+  return {
+    chwyt: 1 - 0.18 * (1 - z.s / 100), start: lerp(0.99, 1.12, z.st / 100),
+    asysta: lerp(0.75, 1.12, z.sl / 100), tol: lerp(0.93, 1.05, z.sl / 100), gubi: (1 - z.ct / 100) * 0.30
   };
 }
 
@@ -3238,13 +3302,17 @@ function ustawTor({ dl: dlugosc, sz: szerokosc, udzial = 0.55 }) {
 const TOR_GLOWNY = { dl: 330, sz: 15, udzial: 0.43 }, GOSP_GLOWNEGO = 'unia-leszno';
 const naGlownym = () => !G.klubGosp || G.klubGosp.id === GOSP_GLOWNEGO;
 const torGospodarza = (k) => k.id === GOSP_GLOWNEGO ? TOR_GLOWNY : { dl: k.dl, sz: k.sz };
-// Nawierzchnia w meczu: świeżo równana na starcie, po dwóch biegach ubita,
-// od piątego wyjeżdżona, a po ósmym równiarka wychodzi na tor i cykl rusza od nowa.
-function stanToruBiegu(nr) {
-  const f = (nr - 1) % 8;
-  return f < 2 ? 0 : (f < 4 ? 1 : 2);
+// NAWIERZCHNIA W MECZU. Równiarka wyjeżdża przed pierwszym biegiem i potem co trzy
+// biegi; tor trzyma wtedy wszędzie tak samo. Między równaniami jest to wciąż ten
+// sam tor: kolejny bieg zastaje ścieżki i kępy ziemi, które zostawił poprzedni.
+const CO_ILE_ROWNANIE = 3;
+const biegiOdRownania = nr => (nr - 1) % CO_ILE_ROWNANIE;
+const OPIS_TORU = ['tor po równaniu', 'jeden bieg po równaniu', 'dwa biegi po równaniu'];
+function torMeczu(m, nr) {
+  const od = nr - biegiOdRownania(nr);
+  if (!m.tor || m.tor.od !== od) m.tor = { od, stan: new Surface((Math.random() * 1e6) | 0) };
+  return m.tor.stan.kopia();                 // powtórka biegu zaczyna się od stanu sprzed niego
 }
-const OPIS_TORU = ['świeżo równany', 'po kilku biegach', 'wyjeżdżony'];
 // przy pierwszym uruchomieniu geometria musi zostać zapisana jako aktualna
 ustawTor(TOR_GLOWNY);
 
@@ -3262,6 +3330,8 @@ function nowyMecz(gospId, goscId, jestemGospodarzem) {
     program, bieg: 1,
     punkty: { gosp: 0, gosc: 0 },
     indyw: {}, bonusy: {}, biegiZaw: {},
+    tor: null, torBiegu: null,  // nawierzchnia przed biegiem i w trakcie
+    dzien: {}, forma: {},     // forma dnia zawodnika i jego forma w danym biegu
     tasma: {},                // numer biegu -> lista wykluczonych za taśmę
     tasmaZmiana: {},          // numer biegu -> które drużyny zużyły już zastępstwo
     rezerwa: { gosp: false, gosc: false },
@@ -3327,6 +3397,7 @@ function zapiszWynik(m, nr, kolejnosc) {
     (m.indyw[wt.zaw.id] = m.indyw[wt.zaw.id] || []).push('T');
     (m.biegiZaw[wt.zaw.id] = m.biegiZaw[wt.zaw.id] || []).push(nr);
   });
+  if (m.tor && m.torBiegu) { m.tor.stan = m.torBiegu; m.torBiegu = null; }      // następny bieg pojedzie po tym, co zostało
   m.bieg = nr + 1;
   if (nr >= 15) m.skonczony = true;
 }
@@ -3369,10 +3440,9 @@ function polaNaprzemienne(b) {
 // Ten sam silnik co jazda gracza — inaczej wyniki symulowane nie byłyby spójne z jeżdżonymi.
 function symulujBieg(m, nr) {
   const obs = obsadaBiegu(m, nr);
-  const surf = new Surface((nr * 977 + 13) & 0x7fffffff);
-  surf.preWear(STANY_TORU[stanToruBiegu(nr)]);
+  const surf = m.torBiegu = torMeczu(m, nr);
   const bikes = obs.map((o, i) => {
-    const par = parametryZaw(o.zaw);
+    const par = parametryZaw(o.zaw, formaBiegu(m, nr, o.zaw));
     const b = new Bike({ id: i, skill: par.skill, style: par.style, aggro: par.aggro, adapt: par.adapt, assist: 1 });
     const p = fromTrack(TRK.START_S - COFNIECIE, gate(o.pole));
     b.x = p.x; b.z = p.z; b.psi = Math.atan2(p.hx, p.hz);
@@ -3381,18 +3451,20 @@ function symulujBieg(m, nr) {
     b.reakcja = par.reakcja; b.obs = o; o.upadek = false; b.tol = par.tolSlizgu;
     return b;
   });
-  const dt = 1 / 150, meta = [];
+  // Krok musi być ten sam co w grze: przy dłuższym motocykl rozpędzał się na prostej
+  // o kilka m/s bardziej i wynosiło go w łuku, czyli symulacja liczyła inny wyścig.
+  const dt = DT, meta = [];
   let t = 0;
-  for (let k = 0; k < 150 * 150; k++) {
+  for (let k = 0; k < 200 * 150; k++) {
     t += dt;
     for (const b of bikes) {
       let inp;
       if (t < 0.5) inp = { throttle: 0.85, steer: 0, clutch: true };
       else {
-        // AI liczone co trzeci krok fizyki (50 Hz) — w jeździe gracza jest tak samo,
-        // a liczenie go 150 razy na sekundę potroiłoby koszt symulacji
-        if (k % 3 === 0 || !b.symInp) {
-          b.symInp = aiControl(b, bikes, surf, t, { pace: 1, dt: dt * 3 });
+        // AI liczone co czwarty krok fizyki (50 Hz) — w jeździe gracza jest tak samo,
+        // a liczenie go 200 razy na sekundę zwielokrotniłoby koszt symulacji
+        if (k % 4 === 0 || !b.symInp) {
+          b.symInp = aiControl(b, bikes, surf, t, { pace: 1, dt: dt * 4 });
         }
         inp = b.symInp;
         if (t - 0.5 < b.reakcja) inp.clutch = true;
@@ -3653,6 +3725,40 @@ function pokazWynikBiegu(nr, kolejnosc, jechalem) {
 }
 
 /* ---------- plansza przed biegiem gracza ---------- */
+// Przyczepność widziana z góry: zielone miejsca trzymają lepiej niż tor po
+// równaniu, czerwone są wyślizgane. Ten sam obraz gracz widzi potem na torze
+// jako ciemną ziemię i jasne, twarde ścieżki.
+function rysujMapeToru(cv, surf) {
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, dlug = TRK.S + TRK.R + TRK.HW, k = Math.min(W / (2 * dlug), H / (2 * (TRK.R + TRK.HW))) * 0.97;
+  x.clearRect(0, 0, W, H);
+  const N = 384, M = NL, na = (s, lat) => { const p = fromTrack(s, lat); return [W / 2 + p.x * k, H / 2 + p.z * k]; };
+  const ds = TRK.L / N, dl = 2 * TRK.HW / M;
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const s = i * ds, lat = -TRK.HW + j * dl, r = clamp((surf.grip(s + ds / 2, lat + dl / 2) - 1.07) / 0.13, -1.6, 1), q = Math.min(1, Math.abs(r));
+    x.fillStyle = r > 0 ? `rgb(${120 - 74 * q | 0},${112 + 66 * q | 0},${102 - 20 * q | 0})` : `rgb(${120 + 96 * q | 0},${112 - 44 * q | 0},${102 - 50 * q | 0})`;
+    const a = na(s, lat), b = na(s + ds * 1.25, lat), c = na(s + ds * 1.25, lat + dl * 1.25), d = na(s, lat + dl * 1.25);
+    x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.lineTo(...c); x.lineTo(...d); x.fill();
+  }
+  const a = na(TRK.START_S, -TRK.HW), b = na(TRK.START_S, TRK.HW);
+  x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke();
+}
+// Gdzie w łukach leży dziś najlepsza ziemia, jednym zdaniem.
+function opisToru(surf, nr) {
+  const n = biegiOdRownania(nr);
+  if (!n) return 'Tor po równaniu: trzyma wszędzie tak samo.';
+  const pasy = [['przy krawężniku', -0.95, -0.45], ['środkiem toru', -0.3, 0.3], ['szeroko, pod bandą', 0.4, 0.8]].map(([t, a, b]) => {
+    let g = 0, ile = 0;
+    for (let s = 0; s < TRK.L; s += 4) if (trackPos(s).k > 0) for (let i = 0; i <= 4; i++) { g += surf.grip(s, lerp(a, b, i / 4) * TRK.HW); ile++; }
+    return [t, g / ile];
+  }).sort((a, b) => b[1] - a[1]);
+  return `${n === 1 ? 'Jeden bieg' : 'Dwa biegi'} po równaniu. W łukach najlepiej trzyma ${pasy[0][0]}, najbardziej ślisko jest ${pasy[2][0]}.` +
+    (n === CO_ILE_ROWNANIE - 1 ? ' Po tym biegu równanie.' : '');
+}
+// Szanse na tle rywali z drugiej drużyny, żeby było wiadomo, na co się gracz pisze.
+function szanseZaw(o, obs) {
+  const r = obs.filter(q => q.gospodarz !== o.gospodarz).map(q => q.zaw.s), d = o.zaw.s - Math.max(...r);
+  return d >= 8 ? ['faworyt', 'sLatwo'] : d >= -8 ? ['wyrównany bieg', 'sRowno'] : d >= -28 ? ['trudny bieg', 'sTrudno'] : ['bardzo trudny bieg', 'sBardzo'];
+}
 function planszaPrzedBiegiem() {
   const m = G.mecz, nr = m.bieg;
   const obs = obsadaBiegu(m, nr);
@@ -3665,10 +3771,12 @@ function planszaPrzedBiegiem() {
       <div class="pbKask" style="background:${KASK_KOL[o.kask]}">${'ABCD'[o.pole]}</div>
       <div class="pbOpis"><b>${o.zaw.n}</b>
         <em>${o.gospodarz ? m.gosp.n : m.gosc.n} · nr ${o.numer} · ${o.zaw.kr}
-        · siła ${o.zaw.s} · start ${o.zaw.st}</em></div>
+        </em><em class="pbStat">siła <b>${o.zaw.s}</b> · start <b>${o.zaw.st}</b> · ślizg <b>${o.zaw.sl}</b> · czytanie toru <b>${o.zaw.ct}</b>${mojZ ? ` · <span class="${szanseZaw(o, obs)[1]}">${szanseZaw(o, obs)[0]}</span>` : ''}</em></div>
       ${mojZ ? '<button class="opcja wybierzZaw" data-nr="' + o.numer + '">Jadę nim</button>' : ''}
     </div>`;
   }).join('');
+  const tor = torMeczu(m, nr);
+  rysujMapeToru(el('pbMapa'), tor); el('pbTor').textContent = opisToru(tor, nr);
   el('pbAkcje').innerHTML =
     '<button id="pbSymuluj" class="opcja">Przesymuluj ten bieg</button>' +
     '<button id="pbWroc" class="opcja">Tabela biegowa</button>';
