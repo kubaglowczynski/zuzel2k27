@@ -289,9 +289,10 @@ niespodzianki zdarzały się równie często jak na torze. Zapis jest w `localSt
 
 ### Rekordy
 
-Gra zapamiętuje w przeglądarce (`localStorage`, klucz `zuzel3d.rekordy`) najlepsze
-okrążenie gracza na każdym torze i najdłuższą jazdę na jednym kole. Rekord toru
-widać w panelu czasów. Liczy się tylko okrążenie przejechane w całości i bez upadku.
+Gra zapamiętuje w przeglądarce (`localStorage`, klucz `zuzel3d.rekordy`) rekord
+każdego toru i najdłuższą jazdę na jednym kole. Rekord toru to najlepszy czas gracza
+w całym biegu na 4 okrążeniach, od podniesienia taśmy do mety. Biegi na 2 i 6 okrążeń
+oraz trening się nie liczą. Widać go w panelu czasów.
 
 ### Stadiony
 

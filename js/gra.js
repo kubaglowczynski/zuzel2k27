@@ -470,33 +470,37 @@ const G = {
 };
 
 /* ======================= REKORDY ======================= */
-// Zostają w przeglądarce po zamknięciu gry: najlepsze okrążenie na każdym torze
+// Zostają w przeglądarce po zamknięciu gry: najlepszy czas biegu na każdym torze
 // (główny albo klubowy) i najdłuższa jazda na jednym kole.
+const OKR_REKORDU = 4;                     // tyle okrążeń ma bieg w regulaminie
 const Rekordy = (() => {
   const KLUCZ = 'zuzel3d.rekordy';
   let d = {};
   try { d = JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch (e) { /* tryb prywatny albo uszkodzony zapis */ }
-  const okr = d.okr && typeof d.okr === 'object' ? d.okr : {}, stan = { okr, kolo: d.kolo > 0 ? d.kolo : 0 };
+  // starsze wersje trzymały w „okr” czasy jednego okrążenia, z biegiem nie da się ich porównać
+  const bieg = d.bieg && typeof d.bieg === 'object' ? d.bieg : {}, stan = { bieg, kolo: d.kolo > 0 ? d.kolo : 0 };
   const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(stan)); } catch (e) { /* tryb prywatny */ } };
   const tor = () => naGlownym() ? 'glowny' : G.klubGosp.id;
   return {
     get kolo() { return stan.kolo; },
-    get okrazenie() { return okr[tor()] > 0 ? okr[tor()] : null; },
+    get bieg() { return bieg[tor()] > 0 ? bieg[tor()] : null; },
     // zwracają true tylko wtedy, gdy było co poprawiać
     noweKolo(m) { if (m <= stan.kolo) return false; const byl = stan.kolo > 0; stan.kolo = m; zapisz(); return byl; },
-    noweOkrazenie(t) { const r = this.okrazenie; if (r !== null && t >= r) return false; okr[tor()] = Math.round(t * 1000) / 1000; zapisz(); return r !== null; }
+    nowyBieg(t) { const r = this.bieg; if (r !== null && t >= r) return false; bieg[tor()] = Math.round(t * 1000) / 1000; zapisz(); return r !== null; }
   };
 })();
-// Liczy się tylko okrążenie przejechane w całości: cofnięcie się za linię
+// Do rekordu liczą się tylko okrążenia przejechane w całości: cofnięcie się za linię
 // i ponowny przejazd też zamyka „okrążenie”, ale bez drugiej strony toru.
-function pilnujRekordu(b) {
+function liczPelneOkrazenia(b) {
   if (b.prog > TRK.L * 0.4 && b.prog < TRK.L * 0.6) b.polowaOkr = true;
   if (b.lapTimes.length === (b.okrSprawdzone || 0)) return;
   b.okrSprawdzone = b.lapTimes.length;
-  const caly = b.polowaOkr; b.polowaOkr = false;
-  if (!caly || !b.okrSprawdzone || b.down > 0) return;
-  const t = b.lapTimes[b.lapTimes.length - 1];
-  if (Rekordy.noweOkrazenie(t)) { b.rekord = t; pokazKomunikat('REKORD TORU', czasTxt(t), 1800); el('komunikat').classList.add('podp'); }
+  if (b.polowaOkr && b.okrSprawdzone) b.pelneOkr = (b.pelneOkr || 0) + 1;
+  b.polowaOkr = false;
+}
+// Rekord toru to czas całego biegu na czterech okrążeniach, od taśmy do mety.
+function rekordBiegu(b) {
+  return G.okrazen === OKR_REKORDU && (b.pelneOkr || 0) >= OKR_REKORDU && b.down <= 0 && Rekordy.nowyBieg(b.finishT);
 }
 
 /* ======================= WEJŚCIE ======================= */
@@ -2725,11 +2729,11 @@ function krokFizyki(dt) {
       if (b.gracz) pokazKomunikat('UPADEK', 'bieg zakończony', 2200);
     }
     if (b.lap === 0 && !b._zer) { b._zer = true; b.lapTimes = []; b.lastLapT = G.t; }
-    if (b.gracz) pilnujRekordu(b);
+    if (b.gracz) liczPelneOkrazenia(b);
     if (G.faza === 'trening' && b.gracz) probkujTrening(b);
     if (G.tryb !== 'trening' && !b.finished && b.lap >= G.okrazen) {
       b.finished = true; b.finishT = G.t - G.startT;
-      if (b.gracz) { pokazKomunikat('META', '', 2200); Audio_.pyk(880, 0.25); }
+      if (b.gracz) { b.rekord = rekordBiegu(b); pokazKomunikat('META', b.rekord ? 'REKORD TORU ' + czasTxt(b.finishT) : '', b.rekord ? 3200 : 2200); Audio_.pyk(880, 0.25); }
     }
   }
   // KONTAKT MIĘDZY MOTOCYKLAMI.
@@ -3074,7 +3078,7 @@ function aktualizujHUD(dt) {
     `bieżąca <b>${czasTxt(Math.max(0, teraz))}</b><br>` +
     `ostatnia <b>${czasTxt(ost)}</b><br>` +
     `najlepsza <b class="naj">${czasTxt(naj)}</b><br>` +
-    `rekord toru <b>${czasTxt(Rekordy.okrazenie)}</b>`);
+    `rekord toru <b>${czasTxt(Rekordy.bieg)}</b>`);
 }
 const _hudCache = {};
 function ustawTekst(id, v) { v = String(v); if (_hudCache[id] !== v) { _hudCache[id] = v; el(id).textContent = v; } }
@@ -3124,7 +3128,7 @@ function rysujCzasyTreningu(b) {
     `bieżąca <b>${czasTxt(Math.max(0, teraz))}</b><br>` +
     `ostatnia <b>${czasTxt(ost)}</b><br>` +
     `najlepsza <b class="naj">${czasTxt(naj)}</b><br>` +
-    `rekord toru <b>${czasTxt(Rekordy.okrazenie)}</b>` + dTxt);
+    `rekord toru <b>${czasTxt(Rekordy.bieg)}</b>` + dTxt);
 }
 
 /* ======================= PRZEBIEG BIEGU ======================= */
@@ -3189,7 +3193,8 @@ function koniecBiegu(wykluczony) {
   const naj = ja.lapTimes.length ? Math.min(...ja.lapTimes) : null;
   el('wynikOpis').innerHTML = wykluczony
     ? 'Sędzia wykluczył Cię za dotknięcie taśmy. W żużlu taśma jest święta — czekaj na jej ruch, nie na własny odruch.'
-    : `Twoja najlepsza kolejka: <b style="color:#7ee08e">${czasTxt(naj)}</b>${ja.rekord ? ' — nowy rekord toru' : ''}. ` +
+    : (ja.finished ? `Twój czas: <b style="color:#7ee08e">${czasTxt(ja.finishT)}</b>${ja.rekord ? ', nowy rekord toru' : ''}. ` : '') +
+      `Najlepsze okrążenie: <b>${czasTxt(naj)}</b>. ` +
       `Punkty w biegu: <b style="color:#ffe7bc">${ja.punkty}</b> (3–2–1–0).` +
       (ja.falls ? ` Upadki: ${ja.falls}.` : '');
   el('wyniki').hidden = false;
