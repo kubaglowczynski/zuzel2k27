@@ -34,8 +34,9 @@ const Przewijanie = (() => {
     czeka = false;
     const prawy = innerWidth - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bp')) || 0);
     for (const [e, x] of paski) if (!e.isConnected) { x.p.remove(); paski.delete(e); }
+    const okno = document.querySelector('.zaslona:not([hidden])');               // pod otwartym oknem nie ma czego przewijać
     document.querySelectorAll(CO).forEach(e => {
-      const jest = e.clientHeight > 40 && e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY);
+      const jest = (!okno || okno.contains(e)) && e.clientHeight > 40 && e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY);
       let x = paski.get(e);
       if (!jest) { if (x) x.p.hidden = true; return; }
       if (!x) paski.set(e, x = nowy(e));
@@ -58,7 +59,7 @@ const Przewijanie = (() => {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(odswiez);
   // Tylko ekrany menu. Panele w czasie jazdy zmieniają się co klatkę i nie mają czego przewijać.
   const ob = new MutationObserver(odswiez);
-  document.querySelectorAll('#menu, .ekran, #wyniki').forEach(e => ob.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'aria-pressed'] }));
+  document.querySelectorAll('#menu, .ekran, #wyniki, #jakPelny').forEach(e => ob.observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'aria-pressed'] }));
   odswiez();
   return { odswiez };
 })();

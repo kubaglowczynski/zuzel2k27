@@ -1,0 +1,15 @@
+{
+  "name": "Żużel 3D",
+  "short_name": "Żużel 3D",
+  "lang": "pl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080c11",
+  "theme_color": "#080c11",
+  "icons": [
+    { "src": "ikony/ikona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikony/ikona-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

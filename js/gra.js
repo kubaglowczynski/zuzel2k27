@@ -4238,15 +4238,40 @@ if (DOTYKOWY) {
   el('dtKamera').addEventListener('click', zmienKamere);
   // wyjście do innej aplikacji albo telefon w trakcie biegu zatrzymuje jazdę
   document.addEventListener('visibilitychange', () => { if (document.hidden && !G.pauza && naTorze() && ['jazda', 'trening', 'podTasma'].includes(G.faza)) togglePauza(); });
-  // iPhone nie pozwala stronom na pełny ekran, tam przycisku nie ma
-  if (document.fullscreenEnabled) {
-    const p = el('pelnyEkran'); p.hidden = false;
-    p.addEventListener('click', () => {
-      if (document.fullscreenElement) { document.exitFullscreen(); return; }
-      document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-        .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
-    });
-    document.addEventListener('fullscreenchange', () => { p.textContent = document.fullscreenElement ? 'Zamknij pełny ekran' : 'Pełny ekran'; });
+  // Długie przytrzymanie telefon bierze za zaznaczanie tekstu: podświetla napis i pokazuje
+  // lupę. Style tego na iPhonie nie wyłączają, trzeba zatrzymać samo dotknięcie. Tylko na
+  // torze, bo w menu zabrałoby to przewijanie i klikanie.
+  const klikane = '.dotykGora, #pominBtn, #dokonczBtn, .zaslona';
+  const zatrzymaj = e => { if (naTorze() && e.cancelable && !(e.target.closest && e.target.closest(klikane))) e.preventDefault(); };
+  for (const n of ['touchstart', 'touchmove', 'touchend']) document.addEventListener(n, zatrzymaj, { passive: false });
+  document.addEventListener('selectstart', e => { if (e.target.nodeName !== 'INPUT') e.preventDefault(); });
+
+  /* Pełny ekran. Android włącza go sam przy wyjeździe na tor i ma przycisk w rogu.
+     iPhone pozwala na to tylko filmom, więc pokazujemy, jak dodać grę do ekranu
+     początkowego: uruchomiona z ikony nie ma paska z adresem. */
+  const cale = document.documentElement, wejdz = cale.requestFullscreen || cale.webkitRequestFullscreen;
+  const wolno = !!wejdz && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const jest = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const zIkony = navigator.standalone === true || ['fullscreen', 'standalone'].some(x => matchMedia(`(display-mode:${x})`).matches);
+  let samo = true;                                               // kto raz zamknął pełny ekran, tego nie zmuszamy
+  const obroc = () => { try { const p = screen.orientation.lock('landscape'); if (p) p.catch(() => {}); } catch (e) { /* nie każda przeglądarka umie */ } };
+  const pelny = odmowa => { const p = wejdz.call(cale, { navigationUI: 'hide' }); if (p && p.then) p.then(obroc, odmowa || (() => {})); };
+  const przelacz = () => {
+    if (!wolno) { el('jakPelny').hidden = false; return; }
+    if (jest()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { samo = true; pelny(() => { el('jakPelny').hidden = false; }); }
+  };
+  if (!zIkony) {
+    el('pelnyEkran').hidden = false; el('pelnyEkran').addEventListener('click', przelacz);
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    el('jakPelnyIos').hidden = !ios; el('jakPelnyInny').hidden = ios;
+    el('jakPelnyOk').addEventListener('click', () => { el('jakPelny').hidden = true; });
+    if (wolno) {
+      el('dtPelny').hidden = false; cale.classList.add('trzyGorne'); el('dtPelny').addEventListener('click', przelacz);
+      const zmiana = () => { if (!jest()) samo = false; el('pelnyEkran').textContent = jest() ? 'Zamknij pełny ekran' : 'Pełny ekran'; };
+      document.addEventListener('fullscreenchange', zmiana); document.addEventListener('webkitfullscreenchange', zmiana);
+      // przeglądarka zgadza się na to tylko tuż po dotknięciu, więc pilnujemy kliknięć, które wypuszczają na tor
+      addEventListener('click', e => { if (samo && !jest() && naTorze() && !e.target.closest('.dotykGora')) pelny(); });
+    }
   }
 }
 el('pzGraj').addEventListener('click', togglePauza);

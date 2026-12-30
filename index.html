@@ -6,6 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#080c11">
+<meta name="apple-mobile-web-app-title" content="Żużel 3D">
+<link rel="manifest" href="gra.webmanifest">
+<link rel="apple-touch-icon" href="ikony/ikona-180.png">
+<link rel="icon" href="ikony/ikona-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Żużel 3D — bieg o 3 punkty</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -165,7 +169,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 
   <div class="sekcja sterowanie sterDotyk"><div class="etykieta">Sterowanie</div>
     <b>◀ ▶</b> kierownica, <b>GAZ</b> pod prawym kciukiem. Skręt narasta, dopóki trzymasz palec.<br>
-    Start: trzymaj <b>SPRZ</b> i pulsuj gazem, żeby obroty stały na zielonym polu. Gdy taśma pójdzie w górę, puść <b>SPRZ</b>.<br>
+    Start: lewym kciukiem trzymaj <b>SPRZ</b>, a prawym pulsuj gazem, żeby obroty stały na zielonym polu. Gdy taśma pójdzie w górę, puść <b>SPRZ</b>.<br>
     Łuk: przymknij gaz na wejściu, skręć do środka i dodaj gazu, żeby trzymać tył w poślizgu.<br>
     <b>KOŁO</b> z gazem na prostej to jazda na tylnym kole. Pauza i zmiana kamery są w lewym górnym rogu.</div>
 
@@ -220,7 +224,8 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
       <button id="rezygnujBtn" class="opcja" hidden>Zrezygnuj z biegu (zero punktów)</button><button id="pzWyjdz" class="opcja">Wyjdź do menu</button></div>
     <p id="pauzaKar" class="tylkoKlaw" hidden><kbd>P</kbd> lub <kbd>Esc</kbd> wracasz do biegu</p><p id="pauzaSkroty" class="tylkoKlaw"><kbd>P</kbd> wracasz do biegu &nbsp;·&nbsp; <kbd>R</kbd> powtórka &nbsp;·&nbsp; <kbd>Esc</kbd> menu</p></div></div>
   <div class="dotykGora"><button id="dtPauza" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-    <button id="dtKamera" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4"/></svg></button></div>
+    <button id="dtKamera" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4"/></svg></button>
+    <button id="dtPelny" aria-label="Pełny ekran" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
   <div id="dotyk" class="dotyk" hidden>
     <button data-k="lewo">◀</button><button data-k="prawo">▶</button>
     <button data-k="kolo">KOŁO</button><button data-k="sprzeglo">SPRZ</button><button data-k="gaz">GAZ</button>
@@ -294,6 +299,17 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   </div>
   <p id="kmOpis" class="ekPod"></p>
   <div class="przyciski"><button id="kmMenu" class="opcja gl">Do menu</button></div>
+</div></div>
+
+<!-- iPhone nie daje stronom pełnego ekranu, ale gra uruchomiona z ikony go ma -->
+<div id="jakPelny" class="zaslona" hidden><div class="karta instrukcja">
+  <h2>Gra na cały ekran</h2>
+  <ol id="jakPelnyIos"><li>W Safari stuknij „Udostępnij”, czyli kwadrat ze strzałką w górę. Jeśli go nie widać, jest pod przyciskiem z kropkami.</li>
+    <li>Wybierz „Do ekranu początkowego”. Jeśli jest tam przełącznik otwierania jako aplikacja, zostaw go włączony.</li>
+    <li>Uruchom grę z nowej ikony. Pasek z adresem zniknie.</li></ol>
+  <ol id="jakPelnyInny"><li>Otwórz tę stronę w Chrome, nie w oknie innej aplikacji.</li><li>W menu z kropkami wybierz „Dodaj do ekranu głównego” i uruchom grę z ikony.</li></ol>
+  <p>Gra z ikony może mieć osobny zapis, więc kariera z przeglądarki się tam nie pokaże.</p>
+  <div class="przyciski"><button id="jakPelnyOk" class="opcja gl">Rozumiem</button></div>
 </div></div>
 
 <!-- =================== WYNIKI =================== -->
@@ -412,10 +428,11 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   background:rgba(20,30,40,.62);border:1px solid rgba(140,165,185,.3);color:#dfe8ef;font:700 14px var(--disp)}
 .dotyk button:active{background:rgba(255,231,188,.34)}
 .dotyk [data-k=lewo]{left:14px}.dotyk [data-k=prawo]{left:100px}
-.dotyk [data-k=sprzeglo]{right:100px}.dotyk [data-k=kolo]{left:14px;bottom:98px}
+/* gaz trzyma prawy kciuk, więc wszystko, co wciska się razem z nim, jest pod lewym */
+.dotyk [data-k=sprzeglo]{left:14px;bottom:98px}.dotyk [data-k=kolo]{left:100px;bottom:98px}
 /* na telefonie przyrządy ustępują miejsca przyciskom: obrotomierz musi być widać na starcie */
 .dotykowy #przyrzady{left:50%;right:auto;bottom:4px;transform:translateX(-50%) scale(.6);transform-origin:50% 100%}
-.dotykowy .czasy{bottom:100px}.dotyk [data-k=gaz]{right:14px;background:rgba(31,190,74,.42)}
+.dotykowy .czasy{bottom:100px}.dotyk [data-k=gaz]{right:14px;width:94px;height:94px;font-size:17px;background:rgba(31,190,74,.42)}
 
 
 /* ---------- TRYB MECZU ---------- */
@@ -668,6 +685,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 #pelnyEkran{min-height:40px;flex:none;padding:9px 14px}
 
 /* przyciski na torze */
+.dotykowe body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dotykowe input{-webkit-user-select:text;user-select:text}
+.trzyGorne .dotykowy .lewyGora{left:calc(168px + var(--bl))}
+.instrukcja ol{margin:10px 0 12px 22px;font-size:15px;line-height:1.55;color:#c9d4dd}.instrukcja li{margin-bottom:6px}
 #hud{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dotyk button,.dotykGora button{touch-action:none;-webkit-user-select:none;user-select:none}
 .dotyk button.wcisniety{background:rgba(255,231,188,.4);border-color:var(--jupiter)}
@@ -679,7 +699,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .dotykowy .tabela,.dotykowy .telem{top:calc(10px + var(--bg));right:calc(12px + var(--bp))}
 .dotykowy .swiatla{top:calc(12px + var(--bg))}
 .dotykowy .dotyk{left:var(--bl);right:var(--bp);bottom:calc(var(--bd)*.5)}
-.dotykowy .czasy{right:calc(12px + var(--bp));bottom:calc(98px + var(--bd)*.5)}
+.dotykowy .czasy{right:calc(12px + var(--bp));bottom:calc(118px + var(--bd)*.5)}
 .dotykowy #przyrzady{bottom:calc(16px + var(--bd)*.5)}
 .dotykowy .slizg span,.dotykowy .predkosc span,.dotykowy .mala{font-size:14px;letter-spacing:.06em}.dotykowy .slizg{bottom:0}.dotykowy .slizg span,.dotykowy .predkosc span{color:#c6d3dd}
 .dotykowy .tabela .w em{font-size:13px}
@@ -788,7 +808,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 @media (max-height:500px) and (min-width:520px) and (max-width:699px){
   .karGlowa dl{gap:10px}.karGlowa{gap:6px 8px}
   #wyborDruzyn .ekWrap>.kolNag{display:none}#wyborDruzyn .stronaWyb{grid-column:1/3}#wyborDruzyn .ekWrap{grid-template-columns:0 minmax(0,1fr) minmax(0,1.2fr);gap:0 7px}
-  .dotykowy .komunikat.podp{top:calc(88px + var(--bg))}.dotykowy .swiatla{left:59%}
+  .dotykowy .komunikat.podp{top:calc(88px + var(--bg))}.dotykowy .swiatla{left:59%}.trzyGorne .dotykowy .swiatla{left:63.5%}
 }
 
 /* telefon trzymany pionowo */
@@ -802,8 +822,8 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
   .kolKlubow{max-height:30vh}.klub{min-height:40px}.dtOpcja small{display:block}
   .wBieg{gap:3px;padding:7px 6px}.wBieg s{width:18px;flex:none}.wZaw{flex:1 1 0;min-width:0;margin:0;padding:2px 4px}.wZaw i{flex:none}.wZaw u{max-width:none}
   .dotykowy .komunikat.podp{top:calc(172px + var(--bg))}
-  .dotykowy .lewyGora{left:calc(12px + var(--bl));top:calc(62px + var(--bg))}
-  .dotykowy .tablicaMecz{top:calc(126px + var(--bg))}.dotykowy .swiatla{left:43%}
+  .dotykowy .lewyGora,.trzyGorne .dotykowy .lewyGora{left:calc(12px + var(--bl));top:calc(62px + var(--bg))}
+  .dotykowy .tablicaMecz{top:calc(126px + var(--bg))}.dotykowy .swiatla{left:43%}.trzyGorne .dotykowy .swiatla{left:48.5%}
   .dotykowy #przyrzady{bottom:calc(186px + var(--bd)*.5)}
 }
 </style>

@@ -150,8 +150,13 @@ na aparat i pasek systemowy.
 
 Telefony chowają systemowy pasek przewijania, dlatego `js/przewijanie.js` rysuje
 własny: zawsze widoczny i do chwycenia palcem. Nowy przewijany element trzeba dopisać
-do stałej `CO`. Na torze w lewym górnym rogu są pauza i kamera. „Pełny ekran” w menu
-działa na Androidzie, iPhone nie daje stronom takiej możliwości.
+do stałej `CO`. Na torze gaz jest pod prawym kciukiem, a reszta pod lewym,
+bo sprzęgło i KOŁO trzyma się razem z gazem. Dotyk na torze jest zatrzymywany w kodzie,
+inaczej iPhone pokazuje przy przytrzymaniu lupę i zaznacza napisy.
+
+Pełny ekran na Androidzie włącza się sam przy wyjeździe na tor. iPhone nie daje go
+stronom, dlatego „Pełny ekran” w menu tłumaczy tam, jak dodać grę do ekranu
+początkowego (`gra.webmanifest`, `ikony/`).
 
 ## Grafika i słabszy sprzęt
 
