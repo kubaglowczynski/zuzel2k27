@@ -25,10 +25,10 @@ const Kariera = (() => {
   };
   const NAZWY = { s: 'Siła', st: 'Start', sl: 'Ślizg', ct: 'Czytanie toru' };
   const TYDZIEN = {
-    s: { n: 'Szybkość w łuku', o: 'siła', st: 's', ile: 0.25, kond: -8 },
-    st: { n: 'Trening startów', o: 'start', st: 'st', ile: 0.38, kond: -8 },
-    sl: { n: 'Technika ślizgu', o: 'ślizg', st: 'sl', ile: 0.38, kond: -8 },
-    ct: { n: 'Obchód toru', o: 'czytanie toru', st: 'ct', ile: 0.38, kond: -5 },
+    s: { n: 'Szybkość w łuku', o: 'siła', st: 's', ile: 0.34, kond: -8 },
+    st: { n: 'Trening startów', o: 'start', st: 'st', ile: 0.52, kond: -8 },
+    sl: { n: 'Technika ślizgu', o: 'ślizg', st: 'sl', ile: 0.52, kond: -8 },
+    ct: { n: 'Obchód toru', o: 'czytanie toru', st: 'ct', ile: 0.52, kond: -5 },
     odp: { n: 'Odpoczynek', o: 'kondycja +28', kond: 28 },
     war: { n: 'Praca w warsztacie', o: 'stan sprzętu +30', sprzet: 30, kond: -2 },
     kib: { n: 'Spotkanie z kibicami', o: 'popularność, drobny zarobek', pop: 1.5, kond: -3 }
@@ -37,14 +37,14 @@ const Kariera = (() => {
   const CENY = { silnik: [0, 15000, 80000, 350000, 1400000], rama: [0, 10000, 60000, 250000, 1000000] };
   // Ludzie wokół zawodnika: koszt tygodniowy kolejnych poziomów.
   const TEAM = {
-    mech: { n: 'Mechanik', o: 'Sprzęt zużywa się wolniej o 15% na poziom.', c: [250, 1500, 7000] },
-    fizjo: { n: 'Fizjoterapeuta', o: 'Kondycja wraca szybciej: +3 na tydzień na poziom.', c: [250, 1500, 7000] },
-    tren: { n: 'Trener indywidualny', o: 'Zajęcia w tygodniu dają o 15% więcej na poziom.', c: [400, 2500, 11000] }
+    mech: { n: 'Mechanik', o: 'Na poziom: zużycie sprzętu −15%, stan +3 co tydzień, na torze start +1.', c: [250, 1500, 7000] },
+    fizjo: { n: 'Fizjoterapeuta', o: 'Na poziom: kondycja +3 co tydzień, ryzyko kontuzji −15%.', c: [250, 1500, 7000] },
+    tren: { n: 'Trener indywidualny', o: 'Na poziom: zajęcia w tygodniu dają o 20% więcej.', c: [400, 2500, 11000] }
   };
   const SPONSORZY = [[10, 300, 'Szatnia nr 4'], [25, 1000, 'Trans-Glina'], [45, 3200, 'Cegielnia Łuk'], [65, 9000, 'Olej Krzemień'], [85, 24000, 'Metanol 500']];
   const STAWKA = { ekstraliga: 2600, '1liga': 1200, '2liga': 500 }, RANGA = { ekstraliga: 1.4, '1liga': 1, '2liga': 0.7 };
   const KONTUZJE = ['stłuczony bark', 'skręcony nadgarstek', 'uraz kolana', 'potłuczone żebra', 'złamany obojczyk'];
-  const BIEG = { zmeczenie: 1.7, zuzycie: 1.6 }, ZAWODY_MECZA = 3, TYDZIEN_WRACA = 15;
+  const BIEG = { zmeczenie: 1.7, zuzycie: 1.6 }, ZAWODY_MECZA = 3, TYDZIEN_WRACA = 9, PROG = { kond: 70, stan: 60 };     // poniżej progu forma na torze spada
   // Średnia z poprzedniego sezonu, od której zaprasza się do zawodów seniorów.
   const NOMINACJA = { u24: { ekstraliga: 1.6, '1liga': 1.95, '2liga': 2.35 }, sen: { ekstraliga: 1.3, '1liga': 1.7, '2liga': 2.1 } }, GP_SREDNIA = 2;
   const DO_DEBIUTU = { ekstraliga: 30, '1liga': 24, '2liga': 18 }, DEBIUT_TYDZIEN = 9;
@@ -59,9 +59,9 @@ const Kariera = (() => {
   }
   // Co naprawdę jedzie na torze: umiejętności, drzewko, sprzęt, zmęczenie, zużycie i chwilowe efekty.
   function naTorze(ctx) {
-    const { silnik, rama, stan } = K.sprz, minus = Math.max(0, 60 - K.kond) * 0.15 + Math.max(0, 60 - stan) * 0.15, r = (x, max = 103) => Math.round(clamp(x, 10, max));
+    const { silnik, rama, stan } = K.sprz, minus = Math.max(0, PROG.kond - K.kond) * 0.15 + Math.max(0, PROG.stan - stan) * 0.15, r = (x, max = 103) => Math.round(clamp(x, 10, max));
     const p = Rozwoj.premie(K, ctx); for (const e of K.efekty) for (const k in e.st) p[k] += e.st[k];
-    return { s: r(K.st.s + p.s + (silnik + rama - 2) * 0.5 - minus, 100), st: r(K.st.st + p.st + (silnik - 1) * 2 - minus), sl: r(K.st.sl + p.sl + (rama - 1) * 2 - minus), ct: r(K.st.ct + p.ct) };
+    return { s: r(K.st.s + p.s + (silnik + rama - 2) * 0.5 - minus, 100), st: r(K.st.st + p.st + (silnik - 1) * 2 + K.team.mech - minus), sl: r(K.st.sl + p.sl + (rama - 1) * 2 - minus), ct: r(K.st.ct + p.ct) };
   }
   // Ile punktów na bieg wypada oczekiwać przy tej różnicy siły.
   const oczekiwane = (s, rywale) => clamp(1.5 + (s - rywale) / 24, 0.4, 2.25);
@@ -126,7 +126,9 @@ const Kariera = (() => {
   // Kogo gracz zastępuje: junior najsłabszego juniora, U24 zawodnika do 24 lat, senior najsłabszego seniora.
   function miejsceW(id) {
     const z = K.kluby[id].z.filter(q => !q.gracz && (jun() ? q.r === 'j' : q.p <= 5)).sort((a, b) => a.s - b.s);
-    return (etap() === 'u24' && z.find(q => q.w <= 24)) || z[0];
+    if (etap() === 'u24') return z.find(q => q.w <= 24) || z[0];
+    // senior nie może wypchnąć jedynego zawodnika do 24 lat, bo klub złamałby przepis o składzie
+    return (etap() === 'sen' && z.filter(q => q.w <= 24).length === 1 && z.find(q => q.w > 24)) || z[0];
   }
   function dolacz(id) {
     for (const k in K.kluby) if (K.kluby[k].z.some(z => z.gracz)) throw Error('gracz jest już w składzie');
@@ -195,6 +197,8 @@ const Kariera = (() => {
     if (K.dzikaZa === K.rok - 1 && !K.cykle.gp.stali.includes('ja')) { const r = Math.min(2, K.cykle.gp.ile); poczta('gpDzika', { r }, K.dzis, K.kal.find(e => e.t === 'gp' && e.r === r).d); }
     rozstaw(); K.cele = K.debiut ? cele() : []; if (K.debiut) wybierzRywala();
     wiesc(`Sezon ${K.rok}. ${K.debiut ? `Jedziesz dla klubu ${mojKlub().n}, ${LIGI[lg]}.` : `Szkółka klubu ${mojKlub().n}.`}`);
+    const mlodzi = K.akad.filter(z => z.klub === K.klub && z.nowy).map(z => `${z.n} (${z.w} lat)`); if (mlodzi.length) wiesc(`Do szkółki klubu ${mlodzi.length > 1 ? 'dochodzą' : 'dochodzi'}: ${mlodzi.join(', ')}.`);
+    const awansuja = K.kluby[K.klub].z.filter(z => !z.gracz && (z.w === 22 || z.w === 25)).map(z => `${z.n} ${z.w === 22 ? 'kończy wiek juniora' : 'jedzie już jako senior'}`); if (awansuja.length) wiesc(awansuja.join(', ') + '.');
     if (K.cykle.gp.stali.includes('ja')) { wiesc('Masz stałe miejsce w Grand Prix.'); kamien('gp'); }
     zapisz();
   }
@@ -326,7 +330,7 @@ const Kariera = (() => {
     if (m.turniej) Turniej.zapisz(m, nr, kol); else zapiszWynik(m, nr, kol);
     if (ja && !(poza || []).includes(ja.numer)) {
       const w = m.program[nr - 1].wynik.find(q => q.numer === ja.numer), lepsi = kol.slice(i + 1).filter(o => o.zaw.s > ja.zaw.s).length;
-      const ile = 0.03 + 0.014 * w.pkt + (ja.upadek ? 0 : 0.02 * lepsi);
+      const ile = 0.025 + 0.012 * w.pkt + (ja.upadek ? 0 : 0.017 * lepsi);
       rozwin('s', ile); rozwin('st', ile * 0.6); rozwin('sl', ile * 0.6); rozwin('ct', ile * 0.6); xp(6 + 5 * w.pkt + (ja.upadek ? 0 : 3 * lepsi));
       m.moje = (m.moje || 0) + 1; m.oczek = (m.oczek || 0) + oczekiwane(ja.zaw.s, suma(kol.filter(o => o !== ja).map(o => o.zaw.s)) / Math.max(1, kol.length - 1));
       if (!m.turniej) { K.stat.b++; K.stat.p += w.pkt; if (ja.upadek) K.stat.u++; else K.stat.msc[Math.min(i, 3)]++; if (w.pkt === 3) kamien('wygrana'); }
@@ -336,7 +340,7 @@ const Kariera = (() => {
       if (ja.upadek) {
         zm({ kond: -7, stan: -7 }); m.nowosc = 'Upadek kosztuje kondycję i sprzęt.';
         // symulowany zawodnik upada kilka razy rzadziej niż człowiek przy klawiaturze, dlatego ryzyko na upadek jest wyższe
-        const ryzyko = ((sym ? 0.3 : 0.07) + (K.kond < 40 ? 0.1 : 0)) * [0.5, 1, 1.3][K.poziom] * (Rozwoj.ma(K, 'cialo', 3) ? 0.5 : 1);
+        const ryzyko = ((sym ? 0.3 : 0.07) + (K.kond < 40 ? 0.1 : 0)) * [0.5, 1, 1.3][K.poziom] * (Rozwoj.ma(K, 'cialo', 3) ? 0.5 : 1) * (1 - 0.15 * K.team.fizjo);
         if (!m.rezygnacja && !m.turniej && Math.random() < ryzyko) {
           K.kontuzja = Liga.losC(1, 3) + 1; m.bezGracza = true;               // +1, bo koniec tego tygodnia od razu odejmie jeden
           m.uraz = KONTUZJE[Liga.losC(0, KONTUZJE.length - 1)]; m.nowosc = `Kontuzja: ${m.uraz}. Pauza: ${K.kontuzja - 1} ${lm(K.kontuzja - 1, 'tydzień', 'tygodnie', 'tygodni')}.`;
@@ -529,14 +533,14 @@ const Kariera = (() => {
     K.dzis = d;
     if (!K.akcja && K.plan !== 'recznie') { const k = zPlanu(); if (k) wykonaj(k); }
     if (K.kasa < pensje()) { for (const k in K.team) K.team[k] = 0; wiesc('Brakuje pieniędzy na pensje, więc zespół odchodzi.'); }
-    zm({ kasa: zSponsorow() - pensje(), pop: -0.12, kond: TYDZIEN_WRACA + (Rozwoj.ma(K, 'cialo', 2) ? 5 : 0) + 3 * K.team.fizjo });
+    zm({ kasa: zSponsorow() - pensje(), pop: -0.12, kond: TYDZIEN_WRACA + (Rozwoj.ma(K, 'cialo', 2) ? 5 : 0) + 3 * K.team.fizjo, stan: 3 * K.team.mech });
     if (K.kontuzja > 0 && --K.kontuzja === 0) wiesc('Lekarz pozwala wrócić na tor.');
     if (K.dlug && K.dlug.d <= d) { zm({ kasa: K.dlug.kwota * 1.1 }); wiesc(`Klub oddaje zaległość z odsetkami: ${zl(K.dlug.kwota * 1.1)}.`); K.dlug = null; }
     K.efekty = K.efekty.filter(e => { if (e.d <= d) wiesc(`${e.n}: efekt minął.`); return e.d > d; });
     K.akcja = false; if (K.etap === 'sezon') listyTygodnia(d);
   }
   function zPlanu() {
-    if (K.kontuzja > 0 || K.kond < 45) return 'odp'; if (K.sprz.stan < 45) return 'war';
+    if (K.kontuzja > 0 || K.kond < 55) return 'odp'; if (K.sprz.stan < 45) return 'war';
     const kl = Object.keys(NAZWY); return K.plan === 'slabe' ? kl.sort((a, b) => K.st[a] - K.st[b])[0] : K.plan === 'mocne' && Math.random() < 0.7 ? 's' : kl[Sezon.tydzien(K.dzis) % 4];
   }
 
@@ -547,7 +551,7 @@ const Kariera = (() => {
     if (K.lic && !K.debiut && !czeka('debiut') && d >= K.debiutOd && (K.pokaz >= DO_DEBIUTU[lg] || tyg >= DEBIUT_TYDZIEN)) { K.umowaDeb = warunki(lg, K.st.s + 6); poczta('debiut', { szybko: K.pokaz >= DO_DEBIUTU[lg], punkt: K.umowaDeb.punkt }, d, d + 6); return; }
     for (const e of K.kal.slice(K.i)) if (ZAWODY[e.t] && ZAWODY[e.t].kat === 'kadra' && e.d - d <= 21 && !K.pytali[e.t]) {
       K.pytali[e.t] = true; const lat = { dmej: 21, dmeu24: 24, dps: 99 }[e.t], s = naTorze().s;
-      if (K.debiut && !K.kontuzja && inni().filter(z => z.kr === 'PL' && z.w <= lat && z.s > s).length < 5) poczta('powolanie', { t: e.t, n: ZAWODY[e.t].n, kiedy: Sezon.opis(e.d) }, d, e.d);
+      if (K.debiut && !K.kontuzja && inni().filter(z => z.kr === 'PL' && z.w <= lat && z.s > s).length < 4) poczta('powolanie', { t: e.t, n: ZAWODY[e.t].n, kiedy: Sezon.opis(e.d) }, d, e.d);
     }
     SPONSORZY.forEach(([p, tygodniowo, n], i) => { if (K.pop >= p && !K.pytali['s' + i]) { K.pytali['s' + i] = true; const m = Rozwoj.ma(K, 'team', 3) ? 1.15 : 1; poczta('sponsor', { i, n, tyg: Math.round(tygodniowo * m), wyg: Math.round(tygodniowo * m * (K.krotki ? 1.6 : 1) / 10) * 10 }, d, d + 13); } });
     if (Math.random() > 0.45) return;
@@ -617,7 +621,10 @@ const Kariera = (() => {
   }
   const zimoweDecyzje = () => Poczta.pilne(K, Sezon.dzien(K.rok, 11, 30)).length > 0;
   function zimowanie() {
-    const dawny = K.wyp || K.klub, lgOst = K.hist[K.hist.length - 1].lg; if (K.debiut) wyjmijGracza(); K.klub = dawny; K.wyp = null; Liga.zima(K.kluby, K.akad, K.swiat);
+    const dawny = K.wyp || K.klub, lgOst = K.hist[K.hist.length - 1].lg; if (K.debiut) wyjmijGracza(); K.klub = dawny; K.wyp = null;
+    const gdzie = () => Object.fromEntries([...zKlubow().map(z => [z.id, z.klub]), ...K.akad.map(z => [z.id, z.klub])]), przed = gdzie(); Liga.zima(K.kluby, K.akad, K.swiat);
+    // kto jest w klubie od tej zimy: do zakładki Skład
+    const po = gdzie(); [...Object.values(K.kluby).flatMap(k => k.z), ...K.akad].forEach(z => { if (przed[z.id] === po[z.id]) delete z.nowy; else z.nowy = przed[z.id] ? 'transfer' : z.w <= 21 && !(z.p >= 8) ? 'junior' : 'transfer'; });
     K.dzis = Sezon.dzien(K.rok, 11, 16); K.rokOkna = K.rok; K.rok++; K.sezon++; K.wiek++;
     const spadek = Rozwoj.ma(K, 'cialo', 4) ? 36 : 33; if (K.wiek >= spadek) for (const k of ['s', 'st']) K.st[k] = clamp(K.st[k] - (K.wiek - spadek + 1) * 0.8, 10, 99);
     // przez zimę sprzęt się starzeje: to, co było najlepsze, za rok jest już tylko dobre
@@ -657,7 +664,7 @@ const Kariera = (() => {
   /* ---------- decyzje w tygodniu ---------- */
   function wykonaj(k) {
     const a = TYDZIEN[k]; let t = a.n + ': ';
-    if (a.st) t += `${NAZWY[a.st].toLowerCase()} +${d1(rozwin(a.st, a.ile * (1 + 0.15 * K.team.tren)))}.`;
+    if (a.st) t += `${NAZWY[a.st].toLowerCase()} +${d1(rozwin(a.st, a.ile * (1 + 0.2 * K.team.tren)))}.`;
     else if (k === 'odp') t += 'kondycja wraca.'; else if (k === 'war') t += 'sprzęt w lepszym stanie.';
     else { const z = 200 + zSponsorow() * 0.25; zm({ kasa: z }); t += `popularność rośnie, zarobek ${zl(z)}.`; }
     zm({ kond: a.kond, stan: a.sprzet, pop: a.pop }); K.akcja = k; return t;
@@ -694,7 +701,7 @@ const Kariera = (() => {
   const A = {
     get K() { return K; }, dzis: () => K.dzis, zm, xp, kamien, efekt, rozwin, debiut, przenies, gosc, zaloz, zacznij, dalejBezJazdy, odpusc, symulujDo, akcja, zimowanie, podpisz, negocjuj, zakoncz, kup, zatrudnij, kupStopien, ustaw, odpowiedz, przeczytaj, wyjdz, skasuj,
     pokazZawody, doMojegoBiegu, koniecZawodow, wznowZawody, szybki, mojNastepny, mozeJeszcze, bilans, wyd, mojMecz, meczKlubu, mojaPara, ligowe, jade, prawo, mojeZawody, nazwaWyd, pilna, zimoweDecyzje, naTorze, cena, cenaSerwisu, srednia, klubK, mojKlub, mojaLiga, wLidze, zKlubow, nazwisko, tabGrupy, tabCyklu, pensje, zSponsorow, etap, pokaz: k => pokaz(k), zl, d1, d2, lm,
-    TYPY, NAZWY, TYDZIEN, PLANY, CENY, TEAM, SPONSORZY, NOMINACJA, GP_SREDNIA, DO_DEBIUTU
+    TYPY, NAZWY, TYDZIEN, PLANY, CENY, TEAM, SPONSORZY, NOMINACJA, GP_SREDNIA, DO_DEBIUTU, PROG
   };
   ekrany = KarieraEkrany(A);
   el('karieraBtn').addEventListener('click', otworz); el('rezygnujBtn').addEventListener('click', rezygnuj); odswiezPrzycisk();

@@ -105,9 +105,10 @@ const Sezon = (() => {
   // Stała stawka cyklu.
   function stali(t, s) {
     const { w, kw } = s, naj = f => w.filter(f).sort((a, b) => b.s - a.s).map(z => z.id), l = [];
-    const dod = (ids, ile) => { for (const id of ids || []) { if (l.length >= ile) break; if (!l.includes(id)) l.push(id); } };
+    // kto zimą skończył karierę, ten zwalnia miejsce
+    const sa = new Set(w.map(z => z.id)).add('ja'), dod = (ids, ile) => { for (const id of ids || []) { if (l.length >= ile) break; if (sa.has(id) && !l.includes(id)) l.push(id); } };
     if (t === 'sgp2') { dod(kw.sgp2, 5); dod(naj(z => !PL(z) && z.w <= 21), 13); dod(naj(z => PL(z) && z.w <= 21), 16); }
-    if (t === 'imp') { dod(kw.imp, 6); dod(naj(PL), 16); }
+    if (t === 'imp') { dod(kw.imp, 16); dod(naj(PL), 16); }
     if (t === 'sec') { dod(kw.secStali, 5); dod(kw.sec, 11); dod(naj(z => !(s.cykle.gp.stali || []).includes(z.id)), 16); }
     if (t === 'gp') { dod(kw.gpStali, 15); dod(naj(() => true), 15); }
     return l;

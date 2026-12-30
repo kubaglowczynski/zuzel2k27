@@ -35,7 +35,7 @@ function KarieraEkrany(A) {
   function liczby() {
     const K = A.K, t = A.naTorze(), b = K.st;
     return Object.keys(NAZWY).map(q => { const r = t[q] - Math.round(b[q]); return pasek(NAZWY[q], b[q], `${Math.round(b[q])}${r ? `<small class="${r > 0 ? 'plus' : 'minus'}">${r > 0 ? '+' : ''}${r}</small>` : ''}`); }).join('') +
-      '<div class="karPrzerwa"></div>' + pasek('Kondycja', K.kond, null, K.kond < 40 ? 'zle' : '') + pasek('Stan sprzętu', K.sprz.stan, null, K.sprz.stan < 40 ? 'zle' : '') + (K.debiut ? pasek('Zaufanie trenera', K.zauf, null, K.zauf < 30 ? 'zle' : '') : '') + pasek('Popularność', K.pop) +
+      '<div class="karPrzerwa"></div>' + pasek('Kondycja', K.kond, null, K.kond < A.PROG.kond ? 'zle' : '') + pasek('Stan sprzętu', K.sprz.stan, null, K.sprz.stan < A.PROG.stan ? 'zle' : '') + (K.debiut ? pasek('Zaufanie trenera', K.zauf, null, K.zauf < 30 ? 'zle' : '') : '') + pasek('Popularność', K.pop) +
       (K.efekty.length ? `<p class="karSez">${K.efekty.map(e => `${e.n}: ${Object.keys(e.st).map(k => `${NAZWY[k].toLowerCase()} ${e.st[k] > 0 ? '+' : ''}${e.st[k]}`).join(', ')}, do ${opis(e.d)}`).join('<br>')}</p>` : '');
   }
 
@@ -163,6 +163,14 @@ function KarieraEkrany(A) {
     const r = Object.entries(K.osoby).filter(([id, o]) => naz[id] && (o[0] >= min || id === 'ja')).map(([id, o]) => ({ id, sr: o[1] / o[0] })).sort((a, b) => b.sr - a.sr), ja = r.findIndex(x => x.id === 'ja'), wid = r.slice(0, 12); if (ja >= 12) wid.push(r[ja]);
     return r.length ? `<table class="kmTab"><caption>Średnie biegowe</caption>${wid.map(x => `<tr class="${x.id === 'ja' ? 'ja' : ''}"><td class="nr">${r.indexOf(x) + 1}</td><td>${bezp(naz[x.id][0].n)}</td><td class="bg">${klubPo(naz[x.id][1]).sk}</td><td class="sm">${d2(x.sr)}</td></tr>`).join('')}</table>` : '<h3>Średnie biegowe</h3><p class="karSez">Pojawią się po pierwszej kolejce.</p>';
   }
+  // Skład klubu gracza: wiek, kategoria i kto doszedł zimą. Wiek liczy się rocznikowo, jak w przepisach.
+  function skladHtml() {
+    const K = A.K, min = 1, kat = w => w <= 21 ? 'Junior' : w <= 24 ? 'U24' : 'Senior', sr = id => { const o = K.osoby[id]; return o && o[0] >= min ? d2(o[1] / o[0]) : '–'; };
+    const uw = (z, w) => z.gracz ? '' : z.nowy === 'junior' ? 'nowy w szkółce' : z.nowy ? 'od tego sezonu' : w === 22 ? 'pierwszy rok U24' : w === 25 ? 'pierwszy rok seniora' : w === 21 ? 'ostatni rok juniora' : w === 24 ? 'ostatni rok U24' : '';
+    const wiersz = z => { const w = z.gracz ? K.wiek : z.w; return `<tr class="${z.gracz ? 'ja' : ''}"><td class="nr">${z.p || ''}</td><td>${bezp(z.n)}<small class="karUw">${uw(z, w)}</small></td><td>${w}</td><td>${kat(w)}</td><td>${z.gracz ? A.naTorze().s : z.s}</td><td class="sm">${sr(z.id)}</td></tr>`; };
+    const tab = (n, l) => `<table class="kmTab karTab"><caption>${n}</caption><tr><th>Nr</th><th></th><th>Wiek</th><th>Kategoria</th><th>Siła</th><th>Średnia</th></tr>${l.map(wiersz).join('')}</table>`, k = K.kluby[K.klub];
+    return `<div class="dwieKol karDwie"><div>${tab(klubPo(K.klub).n, k.z)}<p class="karSez">Numery 1–5 to podstawowy skład i ktoś w nim musi mieć najwyżej 24 lata. 6 i 7 to juniorzy, 8 rezerwa.</p></div><div>${tab('Szkółka', K.akad.filter(z => z.klub === K.klub).sort((a, b) => b.s - a.s))}<p class="karSez">Każdej zimy dochodzi ktoś nowy w wieku 16 lat. Najlepsi juniorzy przejmują numery 6 i 7.</p></div></div>`;
+  }
   function grupaHtml(t) {
     const D = A.K.druz[t]; if (!D) return '';
     return `<table class="kmTab karTab"><caption>${ZAWODY[t].n}, Twoja grupa</caption><tr><th></th><th></th><th>T</th><th>Małe</th><th>Pkt</th></tr>${A.tabGrupy(t).map((x, i) => `<tr class="${x.id === D.klub ? 'ja' : ''}"><td class="nr">${i + 1}</td><td>${herb(klubPo(x.id))}${klubPo(x.id).n}</td><td>${x.m}</td><td>${x.mp}</td><td class="sm">${x.p}</td></tr>`).join('')}</table>${D.final ? `<p class="karSez">W finale: ${D.final.map(id => klubPo(id).n).join(', ')}.</p>` : '<p class="karSez">Za wygrany turniej 3 punkty, potem 2, 1 i 0. Zwycięzca grupy jedzie w finale.</p>'}`;
@@ -172,10 +180,10 @@ function KarieraEkrany(A) {
     return `<table class="kmTab"><caption>${ZAWODY[t].n} ${K.rok}, po rundzie ${C.r} z ${C.ile}</caption>${l.length ? l.slice(0, 20).map((x, i) => `<tr class="${x.id === 'ja' ? 'ja' : ''}${prog === i + 1 ? ' karKreska' : ''}"><td class="nr">${i + 1}</td><td>${bezp(A.nazwisko(x.id))}</td><td class="sm">${x.p}</td></tr>`).join('') : '<tr><td>Stawka będzie znana po eliminacjach.</td></tr>'}</table>${prog ? `<p class="karSez">Kreska: kto zostaje w cyklu na następny rok.</p>` : ''}`;
   }
   function tabela() {
-    const K = A.K, lg = A.mojaLiga(), sek = { liga: 'Liga' }, jun = K.wiek <= 21; if (K.druz.dmpj || K.druz.u24) sek.mlodz = jun ? 'Liga juniorów' : 'Liga U24'; if (jun) sek.sgp2 = 'Świat juniorów'; else { sek.imp = 'Mistrzostwa Polski'; sek.sec = 'Mistrzostwa Europy'; } sek.gp = 'Grand Prix';
+    const K = A.K, lg = A.mojaLiga(), sek = { liga: 'Liga', sklad: 'Skład' }, jun = K.wiek <= 21; if (K.druz.dmpj || K.druz.u24) sek.mlodz = jun ? 'Liga juniorów' : 'Liga U24'; if (jun) sek.sgp2 = 'Świat juniorów'; else { sek.imp = 'Mistrzostwa Polski'; sek.sec = 'Mistrzostwa Europy'; } sek.gp = 'Grand Prix';
     if (!sek[pod]) pod = 'liga';
     const tr = pod === 'liga' ? `<div class="dwieKol karDwie"><div>${tabelaLigi(lg)}${paryHtml(lg)}</div><div>${najlepsi(lg)}</div></div>${LIGI_KOLEJNO.filter(l => l !== lg).map(l => `<details><summary>${LIGI[l]}</summary>${tabelaLigi(l)}${paryHtml(l)}</details>`).join('')}`
-      : pod === 'mlodz' ? `<div class="karWaskie">${grupaHtml('dmpj')}${grupaHtml('u24')}</div>` : `<div class="karWaskie">${cyklHtml(pod)}</div>`;
+      : pod === 'sklad' ? skladHtml() : pod === 'mlodz' ? `<div class="karWaskie">${grupaHtml('dmpj')}${grupaHtml('u24')}</div>` : `<div class="karWaskie">${cyklHtml(pod)}</div>`;
     return `<div class="opcje karPod">${Object.keys(sek).map(k => `<button class="opcja" data-v="${k}" aria-pressed="${k === pod}">${sek[k]}</button>`).join('')}</div>${tr}`;
   }
   podepnij.tabela = () => kl('.karPod .opcja', v => { pod = v; pokaz(); });
@@ -185,7 +193,7 @@ function KarieraEkrany(A) {
     const K = A.K, cz = (k, n, o) => { const p = K.sprz[k], c = A.cena(k); return `<div class="karWyd"><h3>${n}: poziom ${p} z 5</h3><p>${o}</p><div class="opcje">${c ? `<button class="opcja karKup" data-v="${k}" ${K.kasa < c ? 'disabled' : ''}>Poziom ${p + 1} za ${zl(c)}</button>` : '<p>Nic lepszego nie ma.</p>'}</div></div>`; };
     const c = A.cenaSerwisu(), bil = A.zSponsorow() - A.pensje();
     const lud = Object.keys(TEAM).map(k => { const t = TEAM[k], p = K.team[k]; return `<div class="karOsoba"><p><b>${t.n}</b>${p ? `, poziom ${p}, ${zl(t.c[p - 1])} na tydzień` : ', wolne miejsce'}<br><span>${t.o}</span></p><div class="opcje">${p < 3 ? `<button class="opcja karTeam" data-v="${k}|${p + 1}">${p ? 'Lepszy' : 'Zatrudnij'}: ${zl(t.c[p])}</button>` : ''}${p ? `<button class="opcja karTeam" data-v="${k}|${p - 1}">${p > 1 ? 'Tańszy' : 'Zwolnij'}</button>` : ''}</div></div>`; }).join('');
-    return `<div class="dwieKol karDwie"><div>${cz('silnik', 'Silnik', 'Każdy poziom: start +2 i siła +0,5.')}${cz('rama', 'Rama i zawieszenie', 'Każdy poziom: ślizg +2 i siła +0,5.')}<div class="karWyd"><h3>Serwis: stan ${Math.round(K.sprz.stan)}</h3><p>Biegi i upadki zużywają sprzęt. Poniżej 60 motocykl zaczyna tracić.</p><div class="opcje">${c ? `<button class="opcja karKup" data-v="serwis" ${K.kasa < c ? 'disabled' : ''}>Pełny serwis za ${zl(c)}</button>` : '<p>Sprzęt jest jak nowy.</p>'}</div></div></div>
+    return `<div class="dwieKol karDwie"><div>${cz('silnik', 'Silnik', 'Każdy poziom: start +2 i siła +0,5.')}${cz('rama', 'Rama i zawieszenie', 'Każdy poziom: ślizg +2 i siła +0,5.')}<div class="karWyd"><h3>Serwis: stan ${Math.round(K.sprz.stan)}</h3><p>Biegi i upadki zużywają sprzęt. Poniżej 60 motocykl traci siłę, start i ślizg.</p><div class="opcje">${c ? `<button class="opcja karKup" data-v="serwis" ${K.kasa < c ? 'disabled' : ''}>Pełny serwis za ${zl(c)}</button>` : '<p>Sprzęt jest jak nowy.</p>'}</div></div></div>
       <div><div class="karWyd"><h3>Ludzie</h3>${lud}</div><div class="karWyd"><h3>Pieniądze</h3><p>${K.umowa.punkt ? `Klub płaci <b>${zl(K.umowa.punkt)}</b> za punkt.` : 'Umowa ze szkółką: jeszcze bez wypłat za punkty.'}<br>${K.spon.length ? K.spon.map(s => `${s.n}: ${zl(s.tyg)} na tydzień${s.wyg ? ` i ${zl(s.wyg)} za wygrany bieg` : ''}`).join('<br>') : 'Nie masz sponsora. Pierwsza propozycja przychodzi przy popularności 10.'}<br>Co tydzień: <b>${bil >= 0 ? '+' : '−'}${zl(Math.abs(bil))}</b></p></div></div></div>`;
   }
   podepnij.garaz = () => { kl('.karKup', A.kup); kl('.karTeam', v => { const [k, p] = v.split('|'); A.zatrudnij(k, +p); }); };

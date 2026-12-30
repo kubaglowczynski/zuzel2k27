@@ -260,7 +260,12 @@ medale i cele dostaje się doświadczenie. Każdy poziom to punkt do wydania w d
 i ludzie: mechanik, fizjoterapeuta, trener. Liczby są na początku `js/kariera.js`
 i w `js/rozwoj.js`.
 
-Zawodnicy w innych klubach starzeją się, awansują ze szkółek i zmieniają drużyny. Wiek
+Kondycja poniżej 70 i stan sprzętu poniżej 60 odbierają formę na torze, więc fizjoterapeuta
+i mechanik mają co robić.
+
+Każdej zimy zawodnicy są o rok starsi, do szkółki każdego klubu dochodzi ktoś w wieku 16 lat,
+po 21. roku życia junior przechodzi do U24, a od 25 lat jest seniorem. W podstawowej piątce
+musi być ktoś do 24 lat. Widać to w zakładce Tabele → Skład. Zmiany klubów są zimą. Wiek
 zawodników jest losowany, a juniorzy ze szkółek i z zagranicy są zmyśleni.
 
 Biegi bez gracza liczy szybki model (`szybkiBieg` w `js/liga.js`), dobrany tak, żeby

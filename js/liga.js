@@ -50,7 +50,7 @@ const Liga = (() => {
   function szybkiBieg(m, nr, poza) {
     const obs = obsadaBiegu(m, nr).map(o => {
       o.upadek = Math.random() < UPADEK;
-      const p = o.zaw.s + formaBiegu(m, nr, o.zaw) + luzAI() * 2 * SZUM + (o.zaw.st - o.zaw.s) * 0.15 + (!m.turniej && o.gospodarz ? SWOJ_TOR : 0);
+      const p = o.zaw.s + formaBiegu(m, nr, o.zaw) + luzAI() * 2 * SZUM + (o.zaw.st - o.zaw.s) * 0.15 + (o.zaw.sl - o.zaw.s) * 0.1 + (o.zaw.ct - o.zaw.s) * 0.1 + (!m.turniej && o.gospodarz ? SWOJ_TOR : 0);
       const nieJedzie = (poza || []).includes(o.numer);
       o.wyk = nieJedzie; if (nieJedzie) o.upadek = false;
       return [nieJedzie ? -999 : o.upadek ? -500 + p / 10 : p, o];
@@ -184,9 +184,10 @@ const Liga = (() => {
     const s = los(g, g + 20), c = () => Math.round(clamp(s + los(-9, 9), 18, 95));
     return { id: 'z' + Date.now().toString(36) + (kolejnyId++), n: wyb(KRAJE[k].i) + ' ' + wyb(KRAJE[k].z), r: 'j', kr: k, s: Math.round(s), st: c(), sl: c(), ct: c(), ag: losC(45, 85), sj: losC(8, 92), w };
   }
-  const ILU_ZAG = 24, W_SZKOLCE = 2;
-  // Szkółki klubów: po dwóch juniorów czekających na miejsce w składzie. Jadą w lidze juniorów.
-  const zeSzkolki = (lg, id) => ({ ...mlody(lg === 'ekstraliga' ? '1liga' : '2liga', losC(16, 18)), klub: id });
+  const ILU_ZAG = 24, W_SZKOLCE = 3;
+  // Szkółki klubów: juniorzy czekający na miejsce w składzie. Jadą w lidze juniorów.
+  // Każdej zimy do każdego klubu dochodzi ktoś nowy, a najsłabszy bez miejsca kończy z żużlem.
+  const zeSzkolki = (lg, id, wiek) => ({ ...mlody(lg === 'ekstraliga' ? '1liga' : '2liga', wiek || losC(16, 18)), klub: id });
   function szkolki(kluby) { return Object.keys(kluby).flatMap(id => Array.from({ length: W_SZKOLCE }, () => zeSzkolki(kluby[id].lg, id))); }
   const swiatowi = () => Array.from({ length: ILU_ZAG }, () => mlodyZag());
   // Najlepsi rosną coraz wolniej, więc junior nie dogania mistrza świata w trzy zimy.
@@ -213,8 +214,8 @@ const Liga = (() => {
       pula.push(...sen.filter(z => !zostaje.includes(z))); k.z = zostaje;
       // o dwa miejsca juniorów rywalizuje też szkółka klubu
       const kand = [...jun, ...mlodzi.filter(z => z.klub === id)].sort((a, b) => b.s - a.s); k.j = kand.slice(0, 2); k.j.forEach(z => { delete z.klub; });
-      akad.push(...kand.slice(2, 2 + W_SZKOLCE).map(z => ({ ...z, klub: id, r: 'j', p: 0 })));
-      while (akad.filter(z => z.klub === id).length < W_SZKOLCE) akad.push(zeSzkolki(k.lg, id));
+      akad.push(zeSzkolki(k.lg, id, 16), ...kand.slice(2, 1 + W_SZKOLCE).map(z => ({ ...z, klub: id, r: 'j', p: 0 })));
+      while (akad.filter(z => z.klub === id).length < W_SZKOLCE) akad.push(zeSzkolki(k.lg, id, losC(16, 17)));
     }
     // Kluby wybierają po kolei od najwyższej ligi; pieniądze i ambicja nie zawsze trafiają w najlepszego.
     const kolej = LIGI_KOLEJNO.flatMap(lg => ids.filter(id => kluby[id].lg === lg).sort(() => Math.random() - 0.5));
