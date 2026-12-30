@@ -512,7 +512,7 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && naTorze()) e.preventDefault();
   if (e.repeat) return;
   KL[e.code] = 1;
-  if (e.code === 'KeyC') { G.kamera = (G.kamera + 1) % 3; G.kamGracza = G.kamera; }
+  if (e.code === 'KeyC') zmienKamere();
   // M przełączało jednocześnie dźwięk i model zawodnika — model ma teraz własny klawisz
   if (e.code === 'KeyN') {
     G.zawodnikModel = G.zawodnikModel === false;
@@ -710,13 +710,16 @@ function wymiaryOkna() {
   return { w: Math.max(1, Math.round(vv ? vv.width : innerWidth)),
            h: Math.max(1, Math.round(vv ? vv.height : innerHeight)) };
 }
+// ten sam warunek co w arkuszu: telefon poziomo albo pionowo
+const MALY_EKRAN = matchMedia('(max-height:500px) and (min-width:520px),(max-width:760px)');
 function skalaHud(w, h) {
   // panele kurczą się razem z oknem, ale nie schodzą poniżej czytelności
-  return clamp(Math.min(w / 1180, h / 700), 0.55, 1.25);
+  return clamp(Math.min(w / 1180, h / 700), MALY_EKRAN.matches ? 0.72 : 0.55, 1.25);
 }
 function dopasujMenu() {
   const m = document.getElementById('menu'), wrap = m && m.querySelector('.wrap');
   if (!wrap || m.hidden) return;
+  if (MALY_EKRAN.matches) { wrap.style.transform = 'none'; return; }        // na telefonie menu się przewija
   wrap.style.transform = 'none';
   const cw = wrap.offsetWidth || 1, ch = wrap.offsetHeight || 1;
   const k = Math.min(1, (m.clientWidth - 6) / cw, (m.clientHeight - 6) / ch);
@@ -2431,7 +2434,7 @@ function budujBieg(krotko) {
   if (G.tryb === 'trening') {
     grpTasma.userData.ustaw(9);                // taśma podniesiona, sędzia nie czeka
     G.startT = 0; faza('trening');
-    pokazKomunikat('TRENING', 'ruszasz, kiedy chcesz — T telemetria, R powrót na linię', 2600);
+    pokazKomunikat('TRENING', DOTYKOWY ? 'ruszasz, kiedy chcesz. Powrót na linię jest w pauzie' : 'ruszasz, kiedy chcesz — T telemetria, R powrót na linię', 2600);
   } else faza('prezentacja');
   Obsluga.nowyBieg(!krotko && G.tryb !== 'trening');
   // Po zakończeniu biegu kamera przechodzi na ujęcie telewizyjne pod ekran wyników.
@@ -2473,9 +2476,13 @@ function doMenu() {
   G.wykluczeni = []; G.ostrzezenie = false;
   Audio_.stop();
 }
+function zmienKamere() { G.kamera = (G.kamera + 1) % 3; G.kamGracza = G.kamera; }
 function togglePauza() {
   G.pauza = !G.pauza; el('pauza').hidden = !G.pauza;
-  const kar = Kariera.aktywna(); el('rezygnujBtn').hidden = el('pauzaKar').hidden = !kar; el('pauzaSkroty').hidden = kar;
+  const kar = Kariera.aktywna(), przed = G.faza === 'podTasma' || G.faza === 'prezentacja';
+  el('rezygnujBtn').hidden = !kar || przed; el('pauzaKar').hidden = !kar; el('pauzaSkroty').hidden = el('pzOdNowa').hidden = kar;
+  el('pzWyjdz').hidden = kar && !przed; el('pzWyjdz').textContent = kar ? 'Wróć do zawodów' : 'Wyjdź do menu';
+  el('pzGraj').textContent = G.faza === 'trening' ? 'Wracam na tor' : 'Wracam do biegu'; el('pzOdNowa').textContent = G.faza === 'trening' ? 'Wróć na linię startu' : 'Bieg od nowa';
 }
 
 /* ======================= KOMUNIKATY ======================= */
@@ -3519,7 +3526,7 @@ function pokazEkran(id) {
     const e = el(x); if (e) e.hidden = (x !== id);
   });
   el('hud').hidden = (id !== null);
-  if (id) dopasujMenu();
+  if (id) { dopasujMenu(); const e = el(id); if (id !== 'kariera' && e) { const w = e.querySelector('.ekWrap') || e; w.scrollTop = 0; } }
 }
 function ukryjEkrany() { pokazEkran(null); }
 
@@ -4204,16 +4211,43 @@ el('doMenu').addEventListener('click', () => { G.tryb = 'bieg'; });
 el('doMenu').addEventListener('click', doMenu);
 
 /* ---------- sterowanie dotykowe ---------- */
-if (matchMedia('(pointer:coarse)').matches) {
+const DOTYKOWY = matchMedia('(pointer:coarse)').matches;
+if (DOTYKOWY) {
   const d = el('dotyk'); d.hidden = false; el('hud').classList.add('dotykowy');
-  d.querySelectorAll('button').forEach(bt => {
-    const k = bt.dataset.k;
-    const on = e => { e.preventDefault(); dotyk[k] = 1; };
-    const off = e => { e.preventDefault(); dotyk[k] = 0; };
-    bt.addEventListener('pointerdown', on); bt.addEventListener('pointerup', off);
-    bt.addEventListener('pointercancel', off); bt.addEventListener('pointerleave', off);
+  const guz = {}; d.querySelectorAll('button').forEach(b => { guz[b.dataset.k] = b; });
+  const palce = new Map();                                       // palec → przycisk, który teraz trzyma
+  const ustaw = () => { const t = [...palce.values()]; for (const k in guz) { dotyk[k] = t.includes(k) ? 1 : 0; guz[k].classList.toggle('wcisniety', !!dotyk[k]); } };
+  const pusc = e => { if (palce.delete(e.pointerId)) ustaw(); };
+  for (const k in guz) guz[k].addEventListener('pointerdown', e => { e.preventDefault(); palce.set(e.pointerId, k); ustaw(); });
+  // kciuk może przejechać z ◀ na ▶ bez odrywania, a jego zjazd z przycisku nie puszcza kierownicy
+  addEventListener('pointermove', e => {
+    const k = palce.get(e.pointerId); if (k !== 'lewo' && k !== 'prawo') return;
+    const n = e.clientX < (guz.lewo.getBoundingClientRect().right + guz.prawo.getBoundingClientRect().left) / 2 ? 'lewo' : 'prawo';
+    if (n !== k) { palce.set(e.pointerId, n); ustaw(); }
   });
+  addEventListener('pointerup', pusc); addEventListener('pointercancel', pusc);
+  const wszystkie = () => { palce.clear(); ustaw(); };
+  addEventListener('blur', wszystkie); document.addEventListener('visibilitychange', wszystkie);
+  el('hud').addEventListener('contextmenu', e => e.preventDefault());
+  el('dtPauza').addEventListener('click', () => { if (!G.pauza && G.faza !== 'tasma' && G.faza !== 'wynik') { wszystkie(); togglePauza(); } });
+  el('dtKamera').addEventListener('click', zmienKamere);
+  // wyjście do innej aplikacji albo telefon w trakcie biegu zatrzymuje jazdę
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !G.pauza && naTorze() && ['jazda', 'trening', 'podTasma'].includes(G.faza)) togglePauza(); });
+  // iPhone nie pozwala stronom na pełny ekran, tam przycisku nie ma
+  if (document.fullscreenEnabled) {
+    const p = el('pelnyEkran'); p.hidden = false;
+    p.addEventListener('click', () => {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+        .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', () => { p.textContent = document.fullscreenElement ? 'Zamknij pełny ekran' : 'Pełny ekran'; });
+  }
 }
+el('pzGraj').addEventListener('click', togglePauza);
+el('pzOdNowa').addEventListener('click', () => { if (G.faza === 'trening') { togglePauza(); resetTreningu(); } else restartBiegu(); });
+// w karierze przed startem można wrócić do zawodów, po starcie zostaje rezygnacja z biegu
+el('pzWyjdz').addEventListener('click', () => { if (Kariera.aktywna()) { togglePauza(); Kariera.esc(); } else doMenu(); });
 
 /* ======================= START ======================= */
 function boot() {

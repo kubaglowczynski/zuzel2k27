@@ -11,7 +11,7 @@ function KarieraEkrany(A) {
 
   const bezp = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pasek = (n, v, op, kl) => `<div class="karPas ${kl || ''}"><span>${n}</span><i><b style="width:${clamp(v, 0, 100)}%"></b></i><em>${op ?? Math.round(v)}</em></div>`;
-  const wstaw = h => { const w = el('karTresc'), y = w.scrollTop; w.innerHTML = h; w.scrollTop = wstaw.gora ? 0 : y; wstaw.gora = false; };
+  const wstaw = h => { const w = el('karTresc'), y = w.scrollTop; w.innerHTML = h; w.classList.toggle('zRama', !!w.querySelector('.karKarty')); w.scrollTop = wstaw.gora ? 0 : y; wstaw.gora = false; };
   const kl = (sel, f) => el('karTresc').querySelectorAll(sel).forEach(e => { e.onclick = () => f(e.dataset.v, e); });
   const klik = (id, f) => { const e = el(id); if (e) e.onclick = f; };
   const przyc = (id, t, k = '', dis = false) => `<button id="${id}" class="opcja ${k}" ${dis ? 'disabled' : ''}>${t}</button>`;
@@ -109,7 +109,7 @@ function KarieraEkrany(A) {
         : w.odp !== null ? `<p class="karWynik"><span>Twoja odpowiedź: ${bezp(t.opcje[w.odp].t)}.</span> ${bezp(w.wynik || '')}</p>` : ''}</article></div>`;
   }
   podepnij.skrzynka = () => {
-    kl('.karList', v => { list = +v; pokaz(); if (innerWidth <= 760) el('karTresc').querySelector('.karTekst').scrollIntoView({ block: 'start' }); });
+    kl('.karList', v => { list = +v; pokaz(); const t = el('karTresc').querySelector('.karTekst'), l = el('karTresc').querySelector('.karListy'); if (t.offsetTop > l.offsetTop + 20 || t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); });
     kl('.karOdpBtn', v => { A.odpowiedz(list, +v); pokaz(); });
   };
 
@@ -169,7 +169,7 @@ function KarieraEkrany(A) {
     const uw = (z, w) => z.gracz ? '' : z.nowy === 'junior' ? 'nowy w szkółce' : z.nowy ? 'od tego sezonu' : w === 22 ? 'pierwszy rok U24' : w === 25 ? 'pierwszy rok seniora' : w === 21 ? 'ostatni rok juniora' : w === 24 ? 'ostatni rok U24' : '';
     const wiersz = z => { const w = z.gracz ? K.wiek : z.w; return `<tr class="${z.gracz ? 'ja' : ''}"><td class="nr">${z.p || ''}</td><td>${bezp(z.n)}<small class="karUw">${uw(z, w)}</small></td><td>${w}</td><td>${kat(w)}</td><td>${z.gracz ? A.naTorze().s : z.s}</td><td class="sm">${sr(z.id)}</td></tr>`; };
     const tab = (n, l) => `<table class="kmTab karTab"><caption>${n}</caption><tr><th>Nr</th><th></th><th>Wiek</th><th>Kategoria</th><th>Siła</th><th>Średnia</th></tr>${l.map(wiersz).join('')}</table>`, k = K.kluby[K.klub];
-    return `<div class="dwieKol karDwie"><div>${tab(klubPo(K.klub).n, k.z)}<p class="karSez">Numery 1–5 to podstawowy skład i ktoś w nim musi mieć najwyżej 24 lata. 6 i 7 to juniorzy, 8 rezerwa.</p></div><div>${tab('Szkółka', K.akad.filter(z => z.klub === K.klub).sort((a, b) => b.s - a.s))}<p class="karSez">Każdej zimy dochodzi ktoś nowy w wieku 16 lat. Najlepsi juniorzy przejmują numery 6 i 7.</p></div></div>`;
+    return `<div class="dwieKol karDwie karTabele"><div>${tab(klubPo(K.klub).n, k.z)}<p class="karSez">Numery 1–5 to podstawowy skład i ktoś w nim musi mieć najwyżej 24 lata. 6 i 7 to juniorzy, 8 rezerwa.</p></div><div>${tab('Szkółka', K.akad.filter(z => z.klub === K.klub).sort((a, b) => b.s - a.s))}<p class="karSez">Każdej zimy dochodzi ktoś nowy w wieku 16 lat. Najlepsi juniorzy przejmują numery 6 i 7.</p></div></div>`;
   }
   function grupaHtml(t) {
     const D = A.K.druz[t]; if (!D) return '';
@@ -182,11 +182,15 @@ function KarieraEkrany(A) {
   function tabela() {
     const K = A.K, lg = A.mojaLiga(), sek = { liga: 'Liga', sklad: 'Skład' }, jun = K.wiek <= 21; if (K.druz.dmpj || K.druz.u24) sek.mlodz = jun ? 'Liga juniorów' : 'Liga U24'; if (jun) sek.sgp2 = 'Świat juniorów'; else { sek.imp = 'Mistrzostwa Polski'; sek.sec = 'Mistrzostwa Europy'; } sek.gp = 'Grand Prix';
     if (!sek[pod]) pod = 'liga';
-    const tr = pod === 'liga' ? `<div class="dwieKol karDwie"><div>${tabelaLigi(lg)}${paryHtml(lg)}</div><div>${najlepsi(lg)}</div></div>${LIGI_KOLEJNO.filter(l => l !== lg).map(l => `<details><summary>${LIGI[l]}</summary>${tabelaLigi(l)}${paryHtml(l)}</details>`).join('')}`
+    const tr = pod === 'liga' ? `<div class="dwieKol karDwie karTabele"><div>${tabelaLigi(lg)}${paryHtml(lg)}</div><div>${najlepsi(lg)}</div></div>${LIGI_KOLEJNO.filter(l => l !== lg).map(l => `<details><summary>${LIGI[l]}</summary>${tabelaLigi(l)}${paryHtml(l)}</details>`).join('')}`
       : pod === 'sklad' ? skladHtml() : pod === 'mlodz' ? `<div class="karWaskie">${grupaHtml('dmpj')}${grupaHtml('u24')}</div>` : `<div class="karWaskie">${cyklHtml(pod)}</div>`;
     return `<div class="opcje karPod">${Object.keys(sek).map(k => `<button class="opcja" data-v="${k}" aria-pressed="${k === pod}">${sek[k]}</button>`).join('')}</div>${tr}`;
   }
-  podepnij.tabela = () => kl('.karPod .opcja', v => { pod = v; pokaz(); });
+  podepnij.tabela = () => {
+    kl('.karPod .opcja', v => { pod = v; pokaz(); });
+    const p = el('karTresc').querySelector('.karPod'), w = p && p.querySelector('[aria-pressed="true"]');       // na telefonie pasek przewija się w bok
+    if (w && p.scrollWidth > p.clientWidth) p.scrollLeft = w.offsetLeft - p.offsetLeft - (p.clientWidth - w.offsetWidth) / 2;
+  };
 
   /* ======================= GARAŻ ======================= */
   function garaz() {

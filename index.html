@@ -2,6 +2,10 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080c11">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Żużel 3D — bieg o 3 punkty</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,7 +27,7 @@ canvas{display:block}
 #scena{position:fixed;inset:0;z-index:0}
 
 /* ---------- MENU ---------- */
-#menu{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow:hidden;
+#menu{position:fixed;inset:0;z-index:40;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;
   background:
     radial-gradient(1100px 520px at 50% -14%, rgba(255,231,188,.18), transparent 62%),
     radial-gradient(700px 380px at 8% 108%, rgba(138,90,55,.34), transparent 60%),
@@ -146,6 +150,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
     <button id="trening">Trening</button>
     <button id="meczBtn">Mecz ligowy</button>
     <button id="karieraBtn">Kariera</button>
+    <button id="pelnyEkran" class="opcja" hidden>Pełny ekran</button>
     <div class="sterowanie">
       <kbd>W</kbd> lub <kbd>↑</kbd> gaz &nbsp; <kbd>S</kbd> zamknięcie gazu &nbsp;
       <kbd>A</kbd><kbd>D</kbd> lub <kbd>←</kbd><kbd>→</kbd> kierownica &nbsp;
@@ -157,6 +162,12 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
       Jeśli klawiatura gubi kombinacje, steruj <kbd>↑</kbd> + <kbd>A</kbd><kbd>D</kbd>, a na starcie zamiast Spacji trzymaj <kbd>Q</kbd>.</span>
     </div>
   </div>
+
+  <div class="sekcja sterowanie sterDotyk"><div class="etykieta">Sterowanie</div>
+    <b>◀ ▶</b> kierownica, <b>GAZ</b> pod prawym kciukiem. Skręt narasta, dopóki trzymasz palec.<br>
+    Start: trzymaj <b>SPRZ</b> i pulsuj gazem, żeby obroty stały na zielonym polu. Gdy taśma pójdzie w górę, puść <b>SPRZ</b>.<br>
+    Łuk: przymknij gaz na wejściu, skręć do środka i dodaj gazu, żeby trzymać tył w poślizgu.<br>
+    <b>KOŁO</b> z gazem na prostej to jazda na tylnym kole. Pauza i zmiana kamery są w lewym górnym rogu.</div>
 
   <p class="stopka"><b style="color:#cfdae4">Trening</b> — sam na torze, bez limitu okrążeń.
      <kbd>T</kbd> włącza telemetrię, <kbd>R</kbd> wraca na linię bez kasowania stanu toru,
@@ -204,7 +215,12 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   </div>
 
   <div id="czasy" class="panel czasy"></div>
-  <div id="pauza" class="zaslona" hidden><div><h2>Pauza</h2><p><button id="rezygnujBtn" class="opcja" hidden>Zrezygnuj z biegu (zero punktów)</button></p><p id="pauzaKar" hidden><kbd>P</kbd> lub <kbd>Esc</kbd> wracasz do biegu</p><p id="pauzaSkroty"><kbd>P</kbd> wracasz do biegu &nbsp;·&nbsp; <kbd>R</kbd> powtórka &nbsp;·&nbsp; <kbd>Esc</kbd> menu</p></div></div>
+  <div id="pauza" class="zaslona" hidden><div><h2>Pauza</h2>
+    <div class="pzPrzyciski"><button id="pzGraj" class="opcja gl">Wracam do biegu</button><button id="pzOdNowa" class="opcja">Bieg od nowa</button>
+      <button id="rezygnujBtn" class="opcja" hidden>Zrezygnuj z biegu (zero punktów)</button><button id="pzWyjdz" class="opcja">Wyjdź do menu</button></div>
+    <p id="pauzaKar" class="tylkoKlaw" hidden><kbd>P</kbd> lub <kbd>Esc</kbd> wracasz do biegu</p><p id="pauzaSkroty" class="tylkoKlaw"><kbd>P</kbd> wracasz do biegu &nbsp;·&nbsp; <kbd>R</kbd> powtórka &nbsp;·&nbsp; <kbd>Esc</kbd> menu</p></div></div>
+  <div class="dotykGora"><button id="dtPauza" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="dtKamera" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4"/></svg></button></div>
   <div id="dotyk" class="dotyk" hidden>
     <button data-k="lewo">◀</button><button data-k="prawo">▶</button>
     <button data-k="kolo">KOŁO</button><button data-k="sprzeglo">SPRZ</button><button data-k="gaz">GAZ</button>
@@ -588,7 +604,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 .karKluby{max-height:200px}
 #kariera details{margin-top:10px}#kariera summary{cursor:pointer;font-family:var(--disp);font-size:16px;color:#b4c3cf}
 @media(max-width:980px){.karDrzewko{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.karPR{grid-template-columns:1fr}}
-@media(max-width:760px){#karTresc .przyciski,#akcjaBiegu{flex-wrap:wrap}#karTresc .przyciski .opcja{flex:1 1 45%}.karPod .opcja{flex:1 1 30%}.karWyd .opcja{font-size:13px;flex-basis:auto;padding:12px 6px}.karUklad,.karPoczta,.karTurniej,.karDroga{grid-template-columns:minmax(0,1fr)}#karTresc .opcja small{display:block}.karKarty .opcja{flex:1 1 30%}.karListy{max-height:34vh}.karGlowa dl{gap:16px}.karGlowa dd{font-size:17px}
+@media(max-width:760px) and (min-height:501px),(max-width:519px){#karTresc .przyciski,#akcjaBiegu{flex-wrap:wrap}#karTresc .przyciski .opcja{flex:1 1 45%}.karPod .opcja{flex:1 1 30%}.karWyd .opcja{font-size:13px;flex-basis:auto;padding:12px 6px}.karUklad,.karPoczta,.karTurniej,.karDroga{grid-template-columns:minmax(0,1fr)}#karTresc .opcja small{display:block}.karKarty .opcja{flex:1 1 30%}.karListy{max-height:34vh}.karGlowa dl{gap:16px}.karGlowa dd{font-size:17px}
   .karWpis{font-size:9.5px;padding:3px 1px;text-align:center;letter-spacing:-.02em}.karWpis b{float:none;display:block;font-size:9px}.karSiatka{gap:2px}.karSiatka>div{padding:1px;min-height:52px}.karOkno{font-size:9px}.karOsoba{flex-wrap:wrap}.karOsoba p,.karOsoba .opcje{flex:1 1 100%}}
 
 /* ---------- zasłony ---------- */
@@ -635,6 +651,161 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   .opcja{min-width:0;padding:8px 6px;font-size:12px}
   .opcja small{display:none}
 }
+/* ---------- TELEFON ----------
+   Dwa układy: poziomo (mało wysokości, zakładki z boku) i pionowo (jedna kolumna).
+   --bl/--bp/--bg/--bd to wcięcie na aparat i pasek systemowy. */
+:root{--bl:env(safe-area-inset-left,0px);--bp:env(safe-area-inset-right,0px);--bg:env(safe-area-inset-top,0px);--bd:env(safe-area-inset-bottom,0px)}
+.ekWrap,.karta,#menu,.kolKlubow,.karListy,.karTrof,.program,.kartaProg{scrollbar-width:thin;scrollbar-color:#3f5262 transparent}
+.dotykowe .ekWrap,.dotykowe .karta,.dotykowe #menu,.dotykowe .kolKlubow,.dotykowe .karListy,.dotykowe .karTrof{scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.dotykowe ::-webkit-scrollbar{width:0;height:0}
+.suwak{position:fixed;z-index:65;width:18px;touch-action:none}
+.suwak:before{content:"";position:absolute;top:0;bottom:0;right:4px;width:4px;border-radius:2px;background:rgba(140,165,185,.16)}
+.suwak i{position:absolute;top:0;right:4px;width:4px;border-radius:2px;background:#8fa5b6}
+.suwak.trzyma i{width:8px;right:2px;border-radius:4px;background:var(--jupiter)}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.sterDotyk{display:none}
+.dotykowe .sterowanie:not(.sterDotyk),.dotykowe .stopka{display:none}.dotykowe .sterDotyk{display:block}
+#pelnyEkran{min-height:40px;flex:none;padding:9px 14px}
+
+/* przyciski na torze */
+#hud{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dotyk button,.dotykGora button{touch-action:none;-webkit-user-select:none;user-select:none}
+.dotyk button.wcisniety{background:rgba(255,231,188,.4);border-color:var(--jupiter)}
+.dotykGora{display:none}
+.dotykowy .dotykGora{display:flex;gap:6px;position:absolute;top:calc(10px + var(--bg));left:calc(12px + var(--bl));pointer-events:auto}
+.dotykGora button{width:44px;height:44px;display:grid;place-items:center;background:rgba(9,14,19,.7);border:1px solid rgba(140,165,185,.34);color:#dfe8ef;cursor:pointer}
+.dotykGora svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dotykowy .lewyGora{top:calc(10px + var(--bg));left:calc(118px + var(--bl))}
+.dotykowy .tabela,.dotykowy .telem{top:calc(10px + var(--bg));right:calc(12px + var(--bp))}
+.dotykowy .swiatla{top:calc(12px + var(--bg))}
+.dotykowy .dotyk{left:var(--bl);right:var(--bp);bottom:calc(var(--bd)*.5)}
+.dotykowy .czasy{right:calc(12px + var(--bp));bottom:calc(98px + var(--bd)*.5)}
+.dotykowy #przyrzady{bottom:calc(16px + var(--bd)*.5)}
+.dotykowy .slizg span,.dotykowy .predkosc span,.dotykowy .mala{font-size:14px;letter-spacing:.06em}.dotykowy .slizg{bottom:0}.dotykowy .slizg span,.dotykowy .predkosc span{color:#c6d3dd}
+.dotykowy .tabela .w em{font-size:13px}
+.dotykowy .tablicaMecz{left:calc(12px + var(--bl));bottom:auto;top:calc(74px + var(--bg));transform:scale(var(--sk,1));transform-origin:top left}
+.dotykowy .tmZesp span,.dotykowy .tmSrodek em{font-size:13px;letter-spacing:.06em}
+.dotykowy.prezentacja .dotyk{display:none}
+.dotykowy .pomin{right:calc(16px + var(--bp));bottom:calc(16px + var(--bd));padding:14px 20px}
+
+/* pauza */
+.pzPrzyciski{display:flex;flex-direction:column;gap:9px;width:min(320px,78vw);margin:12px 0 16px}
+.pzPrzyciski .opcja{flex:none;padding:13px 18px;font-size:15px}
+.dotykowe .tylkoKlaw{display:none}
+
+/* menu na małym ekranie przewija się, zamiast kurczyć litery */
+@media (max-height:500px) and (min-width:520px),(max-width:760px){
+  #menu{display:block;overflow-y:auto}
+  .wrap{width:100%;transform:none!important;will-change:auto;padding:calc(14px + var(--bg)) calc(20px + var(--bp)) calc(18px + var(--bd)) calc(16px + var(--bl))}
+  .opcja{min-height:40px}
+  .zaslona{padding:calc(8px + var(--bg)) calc(12px + var(--bp)) calc(8px + var(--bd)) calc(12px + var(--bl))}
+  .ekWrap,.ekWrap.szeroki{width:100%;max-height:100vh;max-height:100dvh;padding:calc(14px + var(--bg)) calc(22px + var(--bp)) calc(14px + var(--bd)) calc(16px + var(--bl))}
+  #karTresc{min-height:100vh;min-height:100dvh}
+  .program,.kartaProg{max-height:none;overflow:visible}
+  /* najważniejsze przyciski zawsze pod ręką, treść przewija się pod nimi */
+  .ekWrap>.przyciski,.karta>.przyciski{position:sticky;bottom:calc(-14px - var(--bd));z-index:3;margin:12px 0 calc(-14px - var(--bd));padding:9px 0 calc(9px + var(--bd));background:#10171e;box-shadow:0 -1px 0 #263544}
+  .ekWrap>.przyciski .opcja,.karta>.przyciski .opcja{min-height:44px;padding:9px 12px}
+  #karTresc.zRama>.przyciski{position:static;margin:14px 0 0;padding:0;background:none;box-shadow:none}      /* tu nawigacją są zakładki */
+  #akcjaBiegu{display:flex;gap:8px;flex:3}
+  .karta>.przyciski{background:#0e161e;bottom:-14px;margin-bottom:-14px;padding-bottom:9px}.karTrof{max-height:none}
+  .karWpis{min-height:30px}.karOkno{min-height:26px}
+  .karLink:not(.karPasekPoczty){padding:9px 0}
+  #kariera summary{padding:10px 0;min-height:40px}
+}
+
+/* telefon trzymany poziomo */
+@media (max-height:500px) and (min-width:520px){
+  /* menu: tytuł i przyciski stoją po lewej, po prawej przewijają się ustawienia */
+  .wrap{display:grid;grid-template-columns:clamp(196px,29vw,260px) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 22px;min-height:100%;align-items:start}
+  .naglowek{grid-area:1/1/4/2;position:sticky;top:calc(14px + var(--bg));border:0;padding:0}
+  h1{font-size:40px}h1 span{font-size:11px;letter-spacing:.09em;white-space:nowrap;margin-bottom:7px}
+  .start{grid-area:1/1/4/2;position:sticky;top:calc(80px + var(--bg));margin-top:66px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .start>button{width:100%;min-height:46px;padding:8px 6px!important;font-size:18px!important}
+  .start>#jedziemy,.start>#karieraBtn,.start>#pelnyEkran{grid-column:1/-1}.start>#jedziemy{font-size:22px!important}
+  .start>#pelnyEkran{min-height:38px;font-size:13px!important}
+  .start>.sterowanie{display:none!important}
+  .wrap>.sekcja,.wrap>.sterDotyk{grid-column:2;margin-top:0}.wrap>.sekcja+.sekcja{margin-top:14px}
+  .etykieta{font-size:17px;margin-bottom:8px}
+  .pola{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .kask{height:32px}.kask b{font-size:21px}.tresc{padding:8px 10px 10px}.imie{font-size:18px}
+  .ustawienia{grid-template-columns:1fr;gap:10px}.grupa{padding:9px 11px}.grupa h3{margin-bottom:7px}.grafikaGrupa{margin-top:10px}
+  .opcja small{display:block}
+
+  .ekWrap,.ekWrap.szeroki{padding-top:calc(10px + var(--bg))}
+  .ekran h2{font-size:22px;line-height:1.2;margin-bottom:5px}.ekPod{font-size:13px;line-height:1.45;margin-bottom:9px}
+  .tytulMeczu{justify-content:flex-start}.karSrodek{text-align:left}
+  .przelacznikWidoku{margin-bottom:8px}
+  .kartaProg{grid-template-columns:1fr}
+
+  /* wybór drużyn: obie listy wypełniają ekran, przyciski zostają na dole */
+  #wyborDruzyn .ekWrap{height:100vh;height:100dvh;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.5fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:0 14px;align-items:center;overflow:hidden;padding-bottom:calc(8px + var(--bd))}
+  #wyborDruzyn h2{grid-column:1/3}#wyborDruzyn .ekPod{display:none}
+  #wyborDruzyn .dwieKol{grid-area:2/1/3/4;align-self:stretch;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+  #wyborDruzyn .dwieKol>div{display:flex;flex-direction:column;min-height:0}
+  #wyborDruzyn .kolKlubow{flex:1;max-height:none;min-height:0}.klub{min-height:40px;padding-right:22px}
+  #wyborDruzyn .ekWrap>.kolNag{grid-area:4/1;margin:0!important;font-size:14px;letter-spacing:0}
+  #wyborDruzyn .stronaWyb{grid-area:4/2;margin:0;flex-wrap:nowrap}
+  #wyborDruzyn .infoMecz{grid-area:3/1/4/4;margin:7px 0;font-size:12.5px;line-height:1.4}
+  #wyborDruzyn .przyciski{grid-area:4/3;position:static;margin:0;padding:0;background:none;box-shadow:none}
+
+  /* przed biegiem: tor po lewej, zawodnicy po prawej */
+  #planszaBiegu .ekWrap{display:grid;grid-template-columns:minmax(170px,.62fr) minmax(0,1.5fr);grid-template-rows:auto auto 1fr auto;gap:0 18px;align-items:start;align-content:start;min-height:100vh;min-height:100dvh}
+  #pbTytul{grid-area:1/1}#pbWynik{grid-area:1/2;text-align:right;margin:0;font-size:18px}#pbWynik b{font-size:22px}
+  #pbOpis{grid-area:3/1;font-size:12.5px;margin-top:8px}.pbTor{grid-area:2/1;flex-direction:column;align-items:flex-start;gap:7px;margin:0}
+  .pbTor canvas{width:170px;height:85px}.pbTor p{font-size:12.5px}
+  #pbLista{grid-area:2/2/4/3;margin:0}#planszaBiegu .przyciski{grid-column:1/-1}
+  .pbZaw{flex-wrap:nowrap;padding:8px 10px}.pbOpis{flex:1 1 60%}.pbZaw .wybierzZaw{flex:0 0 112px;min-height:44px}
+  .tablicaWyniku{margin:6px 0;font-size:18px}.tablicaWyniku b{font-size:24px}
+  .wbTab td{padding:6px}
+  .karta{max-height:100%;width:min(620px,100%);padding:12px 22px 14px 18px}.karta h2{font-size:26px;margin:0}
+  #wynikTabela{margin-top:6px}#wynikTabela td{padding:6px}.opisWyniku{margin-top:8px}
+  .zaslona h2{font-size:28px}
+  #pauza>div{display:grid;justify-items:center}.pzPrzyciski{display:grid;grid-template-columns:1fr 1fr;width:min(480px,84vw)}.pzPrzyciski #pzGraj,.pzPrzyciski #rezygnujBtn,.pzPrzyciski #pzOdNowa[hidden]~#pzWyjdz{grid-column:1/-1}
+
+  /* kariera: zakładki w kolumnie z boku, cała wysokość dla treści */
+  #karTresc.zRama{padding-left:calc(136px + var(--bl))}
+  .karKarty{position:fixed;z-index:4;left:0;top:0;bottom:0;width:calc(120px + var(--bl));margin:0;padding:calc(8px + var(--bg)) 8px calc(8px + var(--bd)) calc(8px + var(--bl));flex-direction:column;flex-wrap:nowrap;gap:4px;overflow-y:auto;background:#0b1117;border-right:1px solid #22303d;scrollbar-width:none}
+  .karKarty .opcja,#karTresc .karKarty .opcja{flex:1 1 34px;min-height:34px;max-height:50px;min-width:0;padding:2px 6px 2px 10px;text-align:left;font-size:13px;display:flex;align-items:center;justify-content:space-between}
+  .karGlowa{flex-wrap:nowrap;align-items:center;padding-bottom:7px;margin-bottom:10px;gap:6px 14px}.karGlowa h2{font-size:19px}.karGlowa p{font-size:12px;line-height:1.4}
+  .karGlowa dl{flex-wrap:nowrap;gap:14px;flex:none}.karGlowa dt{font-size:11px;white-space:nowrap}.karGlowa dd{font-size:15px;white-space:nowrap}
+  .karPod{flex-wrap:nowrap;overflow-x:auto;gap:4px;margin-bottom:10px;padding-bottom:5px}.karPod .opcja{flex:1 0 auto;padding:6px 8px;font-size:12.5px}
+  #karTresc h3{margin:12px 0 6px}#karTresc h3:first-child{margin-top:0}#karTresc .karWyd h3{font-size:19px}.karWyd{padding:10px 13px}
+  .karListy{position:sticky;top:0;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+  .karPoczta{grid-template-columns:minmax(178px,.8fr) minmax(0,1.6fr);gap:12px}.karTekst{padding:12px 14px}#karTresc .karTekst h3{font-size:19px;margin-bottom:7px}
+  .karSiatka>div{min-height:40px}.karWpis{font-size:11px}
+  .karDrzewko{grid-template-columns:repeat(auto-fill,minmax(178px,1fr))}
+  .karDroga{grid-template-columns:repeat(3,minmax(0,1fr))}.karDroga section{padding:10px 11px}
+  .kolKlubow.karKluby{max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.karKluby .ligaNag{grid-column:1/-1}.karWyd .opcje{flex-wrap:wrap}.karWyd .opcja,#karTresc .karDwie .opcja{min-width:max-content;padding-left:7px;padding-right:7px}#karTresc .karDwie .karOsoba .opcja{min-width:0;padding:9px 6px}
+  #karTresc .karTabele{grid-template-columns:minmax(0,1fr)}.karOsoba{flex-wrap:wrap;gap:7px}.karOsoba p,.karOsoba .opcje{flex:1 1 100%}
+  .dotykowy .komunikat.podp{top:calc(62px + var(--bg))}
+  #karMenu:only-child{flex:0 1 200px}
+}
+/* węższe telefony poziomo: dwie kolumny treści nie mieszczą się obok zakładek */
+@media (max-height:500px) and (min-width:520px) and (max-width:779px){
+  #karTresc.zRama .karUklad,#karTresc.zRama .karDwie,#karTresc.zRama .karDroga{grid-template-columns:minmax(0,1fr)}
+  .karOsoba{flex-wrap:nowrap;gap:12px}.karOsoba p{flex:1.3}.karOsoba .opcje{flex:1}
+}
+@media (max-height:500px) and (min-width:520px) and (max-width:699px){
+  .karGlowa dl{gap:10px}.karGlowa{gap:6px 8px}
+  #wyborDruzyn .ekWrap>.kolNag{display:none}#wyborDruzyn .stronaWyb{grid-column:1/3}#wyborDruzyn .ekWrap{grid-template-columns:0 minmax(0,1fr) minmax(0,1.2fr);gap:0 7px}
+  .dotykowy .komunikat.podp{top:calc(88px + var(--bg))}.dotykowy .swiatla{left:59%}
+}
+
+/* telefon trzymany pionowo */
+@media (max-width:760px) and (min-height:501px),(max-width:519px){
+  .zaslona h2{font-size:29px}.naglowek{gap:8px}h1{font-size:44px}.podtytul{display:none}
+  .start{position:sticky;bottom:0;z-index:2;margin:18px 0 calc(-18px - var(--bd));padding:10px 0 calc(12px + var(--bd));display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:#121920;box-shadow:0 -1px 0 #263544}
+  .start>button{min-height:46px;padding:8px 4px!important;font-size:17px!important}
+  .start>#jedziemy{grid-column:1/-1;font-size:24px!important}
+  .start>#pelnyEkran{grid-column:1/-1;min-height:38px;font-size:13px!important}
+  .start>.sterowanie{display:none!important}
+  .kolKlubow{max-height:30vh}.klub{min-height:40px}.dtOpcja small{display:block}
+  .wBieg{gap:3px;padding:7px 6px}.wBieg s{width:18px;flex:none}.wZaw{flex:1 1 0;min-width:0;margin:0;padding:2px 4px}.wZaw i{flex:none}.wZaw u{max-width:none}
+  .dotykowy .komunikat.podp{top:calc(172px + var(--bg))}
+  .dotykowy .lewyGora{left:calc(12px + var(--bl));top:calc(62px + var(--bg))}
+  .dotykowy .tablicaMecz{top:calc(126px + var(--bg))}.dotykowy .swiatla{left:43%}
+  .dotykowy #przyrzady{bottom:calc(186px + var(--bd)*.5)}
+}
 </style>
 
 <div id="ladowanie">PRZYGOTOWANIE TORU…</div>
@@ -658,5 +829,6 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 <script src="js/poczta.js"></script>
 <script src="js/kariera-ekrany.js"></script>
 <script src="js/kariera.js"></script>
+<script src="js/przewijanie.js"></script>
 </body>
 </html>

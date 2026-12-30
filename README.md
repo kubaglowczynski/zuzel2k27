@@ -20,6 +20,7 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/rozwoj.js        kariera: etapy (junior, U24, senior), poziomy, drzewko, kamienie milowe
     js/poczta.js        kariera: skrzynka odbiorcza, wszystkie wiadomości i decyzje
     js/kariera-ekrany.js  kariera: ekrany
+    js/przewijanie.js   pasek przewijania na telefonie
     js/kariera.js       kariera: stan, zawody, rozwój, pieniądze, kontrakty, zapis
     js/motocykl.js      motocykl budowany w kodzie i jego malowanie
     js/zuzlowiec.js     zawodnik: kombinezon, kask, buty
@@ -137,6 +138,20 @@ otwierasz plik prosto z dysku. Uruchom serwer:
 
 Jeśli pokrycie mapy jest bliskie zeru, daj znać: to znaczy, że rasteryzacja
 atlasu nie zadziałała na Twojej przeglądarce i trzeba ją zrobić inaczej.
+
+
+## Telefon
+
+Układ na telefon jest na końcu arkusza w `index.html`, w sekcji TELEFON. Poziomo
+(wysokość do 500 px) menu ma przyciski po lewej i przewijane ustawienia po prawej,
+a kariera zakładki z boku. Pionowo wszystko jest w jednej kolumnie. Ten sam warunek
+jest w `MALY_EKRAN` w `js/gra.js`, więc zmieniaj oba naraz. Odstępy omijają wcięcie
+na aparat i pasek systemowy.
+
+Telefony chowają systemowy pasek przewijania, dlatego `js/przewijanie.js` rysuje
+własny: zawsze widoczny i do chwycenia palcem. Nowy przewijany element trzeba dopisać
+do stałej `CO`. Na torze w lewym górnym rogu są pauza i kamera. „Pełny ekran” w menu
+działa na Androidzie, iPhone nie daje stronom takiej możliwości.
 
 ## Grafika i słabszy sprzęt
 
