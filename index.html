@@ -145,6 +145,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
     <button id="jedziemy">Pod taśmę</button>
     <button id="trening">Trening</button>
     <button id="meczBtn">Mecz ligowy</button>
+    <button id="karieraBtn">Kariera</button>
     <div class="sterowanie">
       <kbd>W</kbd> lub <kbd>↑</kbd> gaz &nbsp; <kbd>S</kbd> zamknięcie gazu &nbsp;
       <kbd>A</kbd><kbd>D</kbd> lub <kbd>←</kbd><kbd>→</kbd> kierownica &nbsp;
@@ -203,7 +204,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   </div>
 
   <div id="czasy" class="panel czasy"></div>
-  <div id="pauza" class="zaslona" hidden><div><h2>Pauza</h2><p><kbd>P</kbd> wracasz do biegu &nbsp;·&nbsp; <kbd>R</kbd> powtórka &nbsp;·&nbsp; <kbd>Esc</kbd> menu</p></div></div>
+  <div id="pauza" class="zaslona" hidden><div><h2>Pauza</h2><p><button id="rezygnujBtn" class="opcja" hidden>Zrezygnuj z biegu (zero punktów)</button></p><p id="pauzaKar" hidden><kbd>P</kbd> lub <kbd>Esc</kbd> wracasz do biegu</p><p id="pauzaSkroty"><kbd>P</kbd> wracasz do biegu &nbsp;·&nbsp; <kbd>R</kbd> powtórka &nbsp;·&nbsp; <kbd>Esc</kbd> menu</p></div></div>
   <div id="dotyk" class="dotyk" hidden>
     <button data-k="lewo">◀</button><button data-k="prawo">▶</button>
     <button data-k="kolo">KOŁO</button><button data-k="sprzeglo">SPRZ</button><button data-k="gaz">GAZ</button>
@@ -245,7 +246,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 <div id="planszaBiegu" class="ekran" hidden><div class="ekWrap">
   <h2 id="pbTytul"></h2>
   <p id="pbWynik" class="tablicaWyniku"></p>
-  <p class="ekPod">Wybierz, którym ze swoich zawodników pojedziesz. Motocykl jedzie tak, jak pozwalają na to jego umiejętności: słabszym też da się wygrać, ale jest trudniej. Drugiego poprowadzi bot.</p>
+  <p class="ekPod" id="pbOpis">Wybierz, którym ze swoich zawodników pojedziesz. Motocykl jedzie tak, jak pozwalają na to jego umiejętności: słabszym też da się wygrać, ale jest trudniej. Drugiego poprowadzi bot.</p>
   <div class="pbTor"><canvas id="pbMapa" width="440" height="220"></canvas>
     <p><span id="pbTor"></span><small><i class="mT"></i>trzyma lepiej <i class="mS"></i>ślisko</small></p></div>
   <div id="pbLista" class="pbLista"></div>
@@ -256,6 +257,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   <h2 id="wbTytul"></h2>
   <table id="wbLista" class="wbTab"></table>
   <p id="wbWynik" class="tablicaWyniku"></p>
+  <p id="wbKariera" class="karInfo"></p>
   <div class="przyciski"><button id="wbDalej" class="opcja gl">Dalej</button></div>
 </div></div>
 
@@ -264,6 +266,9 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   <p id="dtOpis" class="ekPod"></p>
   <div id="dtOpcje" class="dtOpcje"></div>
 </div></div>
+
+<!-- treść ekranów kariery składa js/kariera.js -->
+<div id="kariera" class="ekran" hidden><div class="ekWrap szeroki" id="karTresc"></div></div>
 
 <div id="kartaMeczu" class="ekran" hidden><div class="ekWrap szeroki">
   <h2 id="kmTytul" class="tytulMeczu"></h2>
@@ -503,6 +508,43 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 #meczBtn{font-family:var(--disp);font-size:22px;font-weight:600;letter-spacing:.03em;padding:15px 32px;
   background:#2a3a2c;color:#d6e6d8;border:1px solid #3c5540;cursor:pointer;transition:.14s}
 #meczBtn:hover{background:#35492f}
+#karieraBtn{font-family:var(--disp);font-size:22px;font-weight:600;letter-spacing:.03em;padding:15px 32px;
+  background:#4a3a1c;color:#ffe7bc;border:1px solid #7a6232;cursor:pointer;transition:.14s}
+#karieraBtn:hover{background:#5e4a25}
+.zaslona #rezygnujBtn{pointer-events:auto;padding:12px 20px}#pauza:not([hidden]){pointer-events:auto}
+
+/* ---------- KARIERA ---------- */
+#karTresc h3{font-family:var(--disp);font-size:18px;font-weight:600;color:#b4c3cf;margin:14px 0 7px}
+#karTresc .opcja:disabled{opacity:.42;cursor:default}
+#karTresc .opcja.gl{flex:2}
+.karGlowa{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:20px;align-items:start;padding-bottom:12px;border-bottom:1px solid #22303d}
+.karGlowa h2{margin:0;font-size:clamp(23px,3vw,34px);line-height:1.1}.karGlowa p{font-size:13px;color:#9fb0bf;line-height:1.6}.karGlowa p b{color:#dfe7ee}.karGlowa .herb{margin-left:0;margin-right:7px}
+.karGlowa .karKasa{font-family:var(--disp);font-size:23px;color:var(--jupiter);line-height:1.3;margin-top:3px}
+.karPas{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#9fb0bf;padding:4px 0}
+.karPas span{width:104px;flex:none}.karPas i{flex:1;height:7px;background:#1e2a35}.karPas b{display:block;height:100%;background:var(--jupiter)}
+.karPas em{font-style:normal;width:44px;color:#e6edf3;font-variant-numeric:tabular-nums}.karPas small{margin-left:4px;font-size:11px}.karPas.zle b{background:#e8332a}
+.plus{color:#7ee08e}.minus{color:#ff7d6b}
+.karKarty{margin:12px 0}
+.karWyd{background:#101922;border:1px solid #2a3947;padding:12px 14px;margin-bottom:10px}
+#karTresc .karWyd h3{margin:0 0 4px;font-size:21px;color:#e6edf3}.karWyd p{font-size:13.5px;line-height:1.6;color:#a9b8c4}.karWyd .opcje{margin-top:10px}.karWyd p b{color:#e6edf3}
+.karWyd .opcja{padding:12px;font-size:14px}
+.karAkcje{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+.karAkcje .opcja{min-width:0}.karZaw{margin-top:12px}
+.karCele,.karWiesci{list-style:none;font-size:13px;line-height:1.5;color:#c9d4dd}
+.karCele li,.karWiesci li{padding:6px 0;border-bottom:1px solid #1a2531}.karCele em{display:block;font-style:normal;font-size:12px;color:#8fa0ae}
+.karCele .tak em{color:#7ee08e}.karCele .nie em{color:#ff9d8f}
+.karSez{font-size:13px;line-height:1.7;color:#a9b8c4}.karSez b{color:#ffe7bc}
+.karInfo{margin:8px 0;font-size:13.5px;line-height:1.5;color:#ffe7bc;text-align:center}.karInfo:empty{display:none}
+.karTab th{font:600 11px var(--body);color:#8fa0ae;text-align:left;padding:4px}
+.karTurniej{grid-template-columns:1.5fr 1fr}.karSrodek{text-align:center}
+.karKreska td{border-bottom:1px solid var(--jupiter)}
+.wZaw.toJa{background:var(--jupiter);color:#12181e}.wZaw.toJa b{color:#7a2e00}.toTy{color:#ffe7bc;font-size:12px}
+.karPole{display:block;font-family:var(--disp);font-size:18px;color:#b4c3cf}
+.karPole input{display:block;width:min(420px,100%);margin-top:6px;padding:11px 12px;background:#0f1720;border:1px solid #2e3f4d;color:#e6edf3;font:500 16px var(--body)}
+.karPole input:focus{outline:2px solid var(--jupiter);outline-offset:1px}
+.karKluby{max-height:200px}
+#kariera details{margin-top:10px}#kariera summary{cursor:pointer;font-family:var(--disp);font-size:16px;color:#b4c3cf}
+@media(max-width:760px){.karGlowa,.karTurniej{grid-template-columns:1fr;gap:10px}#karTresc .opcja small{display:block}.karKarty .opcja{flex:1 1 30%}}
 
 /* ---------- zasłony ---------- */
 .zaslona{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
@@ -564,6 +606,8 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 <script src="js/zuzlowiec.js"></script>
 <script src="js/obsluga.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/liga.js"></script>
 <script src="js/gra.js"></script>
+<script src="js/kariera.js"></script>
 </body>
 </html>

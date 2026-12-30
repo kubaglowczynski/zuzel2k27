@@ -15,6 +15,8 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/animacja.js      ruch zawodnika i motocykla: pozy, bezwładność, praca kół
     js/obsluga.js       ludzie na stadionie: kierownik startu, wirażowi, panie z tablicami
     js/ai.js            rywale: technika jazdy i taktyka
+    js/liga.js          kariera od strony obliczeń: terminarz, szybkie mecze, tabele, turnieje, zima
+    js/kariera.js       kariera jednego zawodnika: stan, rozwój, kontrakty, ekrany, zapis
     js/motocykl.js      motocykl budowany w kodzie i jego malowanie
     js/zuzlowiec.js     zawodnik: kombinezon, kask, buty
     js/zawodnik3d.js    ustawianie kości zawodnika do pozy
@@ -219,6 +221,33 @@ nie przewaga: gaz oddaje nieco mocy, a motocykl skręca dużo słabiej. Koło wr
 tor po puszczeniu Q, zamknięciu gazu, mocniejszym skręcie, w przechyle i przy
 kontakcie. Po lądowaniu gra podaje przejechaną drogę i czas. Na linii startu Q
 działa jak Spacja. Kąt i zachowanie są w `jazdaNaKole()` w `js/gra.js`.
+
+### Kariera
+
+Jeden zawodnik od szesnastoletniego juniora do mistrzostwa świata. Układ sezonu
+jest wzorowany na polskiej lidze:
+
+- **liga**: 8 drużyn w Ekstralidze i 1. Lidze, 5 w 2. Lidze; każdy z każdym u siebie
+  i na wyjeździe z bonusem za dwumecz (sezon krótki: tylko raz), potem półfinały
+  i finał, w Ekstralidze także play-down i baraż z wicemistrzem 1. Ligi;
+- **turnieje**: młodzieżowe i indywidualne mistrzostwa Polski, eliminacje i cykl
+  mistrzostw świata. 16 zawodników, 20 biegów, w dwóch głównych dwaj najlepsi od razu
+  w finale, a miejsca 3–10 w barażach. Zostaje siedmiu najlepszych cyklu i dochodzi
+  czterech z eliminacji;
+- **zima**: zawodnicy się starzeją, juniorzy przechodzą do seniorów, kluby wymieniają
+  składy, a gracz wybiera ofertę.
+
+Gracz jedzie tylko w swoich biegach. Junior ma trzy w programie, o biegach 14 i 15
+oraz o rezerwie taktycznej decyduje trener. Pozostałe biegi liczy szybki model
+(`szybkiBieg`), dobrany tak, żeby niespodzianki zdarzały się równie często jak na torze.
+
+Rozwijają przejechane biegi (najbardziej wygrane z mocniejszymi) i jedno zajęcie
+w tygodniu. Im lepszy zawodnik i im starszy, tym wolniej. Na torze liczy się suma:
+umiejętności, silnik i rama, minus zmęczenie i zużyty sprzęt. Wszystkie liczby są na
+początku `js/kariera.js`.
+
+Zapis jest w `localStorage` (klucz `zuzel3d.kariera`) po każdym biegu i decyzji.
+W karierze biegu nie można powtórzyć.
 
 ### Rekordy
 

@@ -505,6 +505,7 @@ const naTorze = () => G.faza !== 'menu' && !el('hud').hidden && el('wyniki').hid
 const KL = {};
 const dotyk = { gaz: 0, lewo: 0, prawo: 0, sprzeglo: 0, kolo: 0 };
 addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;          // wpisywanie nazwiska to nie sterowanie
   // Musi być przed sprawdzeniem powtórzeń: przytrzymany Tab powtarza się i drugie
   // zdarzenie przenosiło zaznaczenie na przyciski i pasek adresu przeglądarki.
   if (e.code === 'Tab' && naTorze()) e.preventDefault();
@@ -529,7 +530,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyM') { G.dzwiek = !G.dzwiek; Audio_.wycisz(!G.dzwiek); pokazKomunikat(G.dzwiek ? 'Dźwięk włączony' : 'Wyciszone', '', 900); }
   if (e.code === 'KeyP' && (G.faza === 'jazda' || G.faza === 'meta')) togglePauza();
-  if (e.code === 'KeyR' && G.faza !== 'menu') { if (G.faza === 'trening') resetTreningu(); else restartBiegu(); }
+  if (e.code === 'KeyR' && G.faza !== 'menu') { if (Kariera.aktywna()) { if (G.faza !== 'tasma' && G.faza !== 'wynik') pokazKomunikat('BEZ POWTÓRKI', 'w karierze każdy bieg jedzie się raz', 1600); } else if (G.faza === 'trening') resetTreningu(); else restartBiegu(); }
   if (e.code === 'KeyT' && G.tryb === 'trening') {
     G.telem = !G.telem; el('telemetria').hidden = !G.telem;
   }
@@ -539,7 +540,7 @@ addEventListener('keydown', e => {
     G.gracz.assist = poz.asysta; G.gracz.tol = poz.tol;
     pokazKomunikat(poz.n, 'poziom zmieniony w locie', 1400);
   }
-  if (e.code === 'Escape') { if (G.faza !== 'menu') doMenu(); }
+  if (e.code === 'Escape') { if (Kariera.aktywna()) Kariera.esc(); else if (G.faza !== 'menu') doMenu(); }
 });
 addEventListener('keyup', e => { KL[e.code] = 0; });
 addEventListener('blur', () => {
@@ -2379,8 +2380,8 @@ function budujBieg(krotko) {
     ? obsadaBiegu(G.mecz, G.mecz.bieg).filter(o => !(G.wykluczoneNumery || []).includes(o.numer)).map((o, i) => ({
         idx: i, pole: o.pole, kask: KASK_KOL[o.kask], numer: o.numer,
         gracz: o.numer === G.mecz.mojNumer, zaw2: o.zaw, gospodarz: o.gospodarz,
-        kevlar: o.gospodarz ? G.mecz.barwy.gosp : G.mecz.barwy.gosc,
-        pas: o.gospodarz ? G.mecz.barwy.gospA : G.mecz.barwy.goscA,
+        kevlar: o.kevlar || (o.gospodarz ? G.mecz.barwy.gosp : G.mecz.barwy.gosc),      // w turnieju każdy w barwach swojego klubu
+        pas: o.pas || (o.gospodarz ? G.mecz.barwy.gospA : G.mecz.barwy.goscA),
         par: parametryZaw(o.zaw, o.numer === G.mecz.mojNumer ? 0 : formaBiegu(G.mecz, G.mecz.bieg, o.zaw))
       }))
     : ZAWODNICY.map((z, i) => ({
@@ -2474,6 +2475,7 @@ function doMenu() {
 }
 function togglePauza() {
   G.pauza = !G.pauza; el('pauza').hidden = !G.pauza;
+  const kar = Kariera.aktywna(); el('rezygnujBtn').hidden = el('pauzaKar').hidden = !kar; el('pauzaSkroty').hidden = kar;
 }
 
 /* ======================= KOMUNIKATY ======================= */
@@ -2783,6 +2785,7 @@ function przewinienie(b, powod) {
     const byl = G.przewinienie; G.przewinienie = null;
     if (G.tryb === 'mecz') {
       const bk = G.bikes.find(x => x.id === byl.id);
+      if (bk && Kariera.aktywna()) { Kariera.wykluczony(bk, false); return; }
       if (bk) (G.wykluczoneNumery = G.wykluczoneNumery || []).push(bk.numerMeczowy);
       restartBiegu();
     } else {
@@ -2812,23 +2815,8 @@ function probkujTrening(b) {
   }
 }
 
-// Brutalny wjazd w rywala albo w bandę: sprawca wykluczony, bieg powtórzony.
-// Obaj muszą jechać. Bez tego mijający rywal dostawał wykluczenie za "wjechanie"
-// w zawodnika stojącego po upadku, choć to nie jego wina.
+// Wykluczyć można tylko za kontakt, w którym obaj jadą (patrz przewinienie).
 const kontaktWJezdzie = (A, B) => Math.min(A.speed, B.speed) > 9;
-function przewinienie(b, powod) {
-  if (G.przewinienie) return;
-  G.przewinienie = { id: b.id, powod };
-  faza('tasma'); swiatla('czerwone'); Audio_.pyk(170, 0.55, 'sawtooth');
-  const kto = b.zaw ? b.zaw.n : (b.zaw2 ? b.zaw2.n : (ZAWODNICY[b.id] ? ZAWODNICY[b.id].imie : 'zawodnik'));
-  pokazKomunikat('WYKLUCZONY', `${kto} — ${powod}. Powtórka biegu.`, 0);
-  setTimeout(() => {
-    ukryjKomunikat(); swiatla(null);
-    const byl = G.przewinienie; G.przewinienie = null;
-    if (G.tryb === 'mecz') { const bk = G.bikes.find(x => x.id === byl.id); if (bk) (G.wykluczoneNumery = G.wykluczoneNumery || []).push(bk.numerMeczowy); restartBiegu(); }
-    else { G.wykluczeni.push(byl.id); if (b.gracz) koniecBiegu(true); else restartBiegu(); }
-  }, 3000);
-}
 
 // Flagi klubowe nad trybunami. Jedna siatka instancjonowana na cały sektor,
 // więc koszt rysowania jest stały niezależnie od ich liczby.
@@ -3049,7 +3037,7 @@ function aktualizujHUD(dt) {
   const czekaPoUpadku = G.gracz && G.gracz.upadl && (G.faza === 'jazda' || G.faza === 'meta');
   el('dokonczBtn').hidden = !czekaPoUpadku;
   // tablica wyniku meczu — jak na stadionie, widoczna przez cały bieg
-  if (G.tryb === 'mecz' && G.mecz) {
+  if (G.tryb === 'mecz' && G.mecz && !G.mecz.turniej) {
     el('tablicaMecz').hidden = false;
     el('tmGosp').textContent = G.mecz.punkty.gosp;
     el('tmGosc').textContent = G.mecz.punkty.gosc;
@@ -3209,7 +3197,9 @@ function koniecBieguMeczu() {
   pelna.forEach(o => { const bk = G.bikes.find(x => x.numerMeczowy === o.numer); o.upadek = !!(bk && bk.upadl); });
   const kol = kolejnosc().map(b => b.obs).filter(Boolean);
   const brak = pelna.filter(o => !kol.some(k => k.numer === o.numer));
+  brak.forEach(o => { o.wyk = true; });      // wykluczony nie dostaje punktu nawet po czyimś upadku
   const finalna = [...kol.map(o => pelna.find(p => p.numer === o.numer)), ...brak];
+  if (m.kariera) { Kariera.koniecBiegu(finalna); return; }
   zapiszWynik(m, nr, finalna);
   el('hud').hidden = true;
   pokazWynikBiegu(nr, finalna, true);
@@ -3355,7 +3345,8 @@ ustawTor(TOR_GLOWNY);
 
 /* ---------- stan meczu ---------- */
 function nowyMecz(gospId, goscId, jestemGospodarzem) {
-  const gosp = klubPo(gospId), gosc = klubPo(goscId);
+  // kariera podaje gotowe kluby ze swoimi składami, zwykły mecz same identyfikatory
+  const gosp = gospId.id ? gospId : klubPo(gospId), gosc = goscId.id ? goscId : klubPo(goscId);
   const program = PROGRAM13.map(b => ({ ...b, pola: { ...b.pola }, wynik: null }));
   program.push({ nr: 14, nominowany: true, wynik: null });
   program.push({ nr: 15, nominowany: true, wynik: null });
@@ -3389,6 +3380,7 @@ function zawodnikNr(m, numer, nrBiegu) {
 
 // obsada biegu: cztery wpisy z kaskiem i polem startowym
 function obsadaBiegu(m, nr) {
+  if (m.turniej) return Turniej.obsada(m, nr);
   const b = m.program[nr - 1];
   if (!b || !b.gosp) return null;
   const kaski = { [b.gosp[0]]: 'C', [b.gosp[1]]: 'N', [b.gosc[0]]: 'B', [b.gosc[1]]: 'Z' };
@@ -3413,12 +3405,12 @@ function zapiszWynik(m, nr, kolejnosc) {
   // Zawodnik po upadku nie punktuje: dostaje literę U i zero, a pozostali
   // dzielą miejsca od góry, jakby go w biegu nie było.
   let miejsce = 0;
-  b.wynik = kolejnosc.map(o => o.upadek
-    ? { numer: o.numer, pkt: 0, upadek: true, zaw: o.zaw }
+  b.wynik = kolejnosc.map(o => o.upadek || o.wyk
+    ? { numer: o.numer, pkt: 0, upadek: !o.wyk, wyk: !!o.wyk, zaw: o.zaw }
     : { numer: o.numer, pkt: PKT[miejsce++], upadek: false, zaw: o.zaw });
   b.wynik.forEach((w, i) => {
     m.punkty[w.numer >= 9 ? 'gosp' : 'gosc'] += w.pkt;
-    (m.indyw[w.zaw.id] = m.indyw[w.zaw.id] || []).push(w.upadek ? 'U' : w.pkt);
+    (m.indyw[w.zaw.id] = m.indyw[w.zaw.id] || []).push(w.wyk ? 'W' : w.upadek ? 'U' : w.pkt);
     (m.biegiZaw[w.zaw.id] = m.biegiZaw[w.zaw.id] || []).push(nr);
     // punkt bonusowy: zawodnik tuż za partnerem z drużyny, oba przejazdy ukończone
     // Bonus przysługuje tylko punktującemu — za ostatnie miejsce nie ma czego premiować.
@@ -3523,7 +3515,7 @@ function symulujBieg(m, nr) {
 /* ======================= EKRANY TRYBU MECZU ======================= */
 function pokazEkran(id) {
   ['menu', 'wyborDruzyn', 'ekranProgramu', 'planszaBiegu',
-   'wynikBiegu', 'kartaMeczu', 'decyzjaTrenera'].forEach(x => {
+   'wynikBiegu', 'kartaMeczu', 'decyzjaTrenera', 'kariera'].forEach(x => {
     const e = el(x); if (e) e.hidden = (x !== id);
   });
   el('hud').hidden = (id !== null);
@@ -3582,9 +3574,9 @@ function rysujProgram() {
       obsada = [...b.gosp, ...b.gosc].map(n => {
         const z = zawodnikNr(m, n, b.nr);
         const wy = gotowy ? b.wynik.find(w => w.numer === n) : null;
-        const pkt = wy ? (wy.tasma ? 'T' : wy.upadek ? 'U' : wy.pkt) : null;
+        const pkt = wy ? (wy.tasma ? 'T' : wy.wyk ? 'W' : wy.upadek ? 'U' : wy.pkt) : null;
         const mojZ = (n >= 9) === m.jestemGospodarzem;
-        return `<span class="wZaw${mojZ ? ' ja' : ''}">
+        return `<span class="wZaw${mojZ ? ' ja' : ''}${z.gracz ? ' toJa' : ''}">
           <i style="background:${KASK_KOL[kaski[n]]}"></i>${b.pola[n]}
           <u>${z.n.split(' ').pop()}</u>${gotowy ? `<b>${pkt}</b>` : ''}</span>`;
       }).join('');
@@ -3608,10 +3600,12 @@ function rysujProgram() {
   el('paskDecyzji').innerHTML = (!kon && strata >= 6 && m.rezerwaLicznik[mojaDr] < 3 && m.program[m.bieg - 1] && m.program[m.bieg - 1].gosp)
     ? `<button id="rezerwaBtn" class="opcja">Rezerwa taktyczna — bieg ${m.bieg} (tracisz ${strata} pkt, zostały ${3 - m.rezerwaLicznik[mojaDr]})</button>` : '';
   if (el('rezerwaBtn')) el('rezerwaBtn').onclick = () => decyzjaRezerwa();
+  Kariera.akcjeProgramu(m);
 }
 
 function przejdzDalej() {
   const m = G.mecz;
+  if (m.kariera) { Kariera.dalej(); return; }
   if ((m.bieg === 14 || m.bieg === 15) && m.program[m.bieg - 1] && !m.program[m.bieg - 1].gosp) {
     decyzjaNominowane(m.bieg); return;
   }
@@ -3623,6 +3617,7 @@ function przejdzDalej() {
 // Sędzia wyklucza od razu, a drużyna może wstawić w to miejsce juniora.
 // Wykluczony dostaje w wynikach literę T i zero punktów, junior jedzie za niego.
 function tasmaWMeczu(b) {
+  if (Kariera.aktywna()) { Kariera.wykluczony(b, true); return; }
   const m = G.mecz, nr = m.bieg;
   const numer = b.numerMeczowy;
   const zaw = zawodnikNr(m, numer, nr);
@@ -3697,7 +3692,7 @@ function kartaZespolu(m, klub, baza, mojaStrona) {
     const zasadnicze = [], nom = { 14: '', 15: '' };
     pkt.forEach((v, i) => { const nr = biegi[i];
       if (nr >= 14) nom[nr] = v; else zasadnicze.push(v); });
-    const kom = v => (v === 'U' || v === 'T') ? `<span class="kpU">${v}</span>` : (v === '' || v === undefined ? '' : v);
+    const kom = v => (v === 'U' || v === 'T' || v === 'W') ? `<span class="kpU">${v}</span>` : (v === '' || v === undefined ? '' : v);
     const suma = zasadnicze.reduce((a, c) => a + (Number(c) || 0), 0);
     const razem = suma + (Number(nom[14]) || 0) + (Number(nom[15]) || 0);
     const b = m.bonusy[z.id] || 0;
@@ -3752,11 +3747,12 @@ function pokazWynikBiegu(nr, kolejnosc, jechalem) {
     return `<tr class="${((o.numer >= 9) === m.jestemGospodarzem) ? 'ja' : ''}">
       <td class="m">${i + 1}</td>
       <td class="c"><i style="background:${KASK_KOL[kaski[o.numer]]}"></i></td>
-      <td>${o.zaw.n}</td>
+      <td>${o.zaw.n}${o.zaw.gracz ? ' <span class="toTy">(Ty)</span>' : ''}</td>
       <td class="k">${o.numer >= 9 ? m.gosp.sk : m.gosc.sk}</td>
-      <td class="p">${w.tasma ? '<span class="upadekU">T</span>' :
+      <td class="p">${w.tasma ? '<span class="upadekU">T</span>' : w.wyk ? '<span class="upadekU">W</span>' :
         w.upadek ? '<span class="upadekU">U</span>' : w.pkt}${bonus ? '<sup>+1</sup>' : ''}</td></tr>`;
   }).join('');
+  el('wbKariera').textContent = '';
   el('wbWynik').innerHTML = `${m.gosp.sk} <b>${m.punkty.gosp}</b> : <b>${m.punkty.gosc}</b> ${m.gosc.sk}`;
   pokazEkran('wynikBiegu');
 }
@@ -3799,23 +3795,23 @@ function szanseZaw(o, obs) {
 function planszaPrzedBiegiem() {
   const m = G.mecz, nr = m.bieg;
   const obs = obsadaBiegu(m, nr);
-  el('pbTytul').textContent = `Bieg ${nr} z 15`;
-  el('pbWynik').innerHTML = `${m.gosp.sk} <b>${m.punkty.gosp}</b> : <b>${m.punkty.gosc}</b> ${m.gosc.sk}`;
-  const moje = mojeNumeryWBiegu(m, nr);
+  el('pbTytul').textContent = m.program[nr - 1].nazwa || `Bieg ${nr} z ${m.turniej ? 20 : 15}`;
+  el('pbOpis').hidden = !!m.kariera;
+  el('pbWynik').innerHTML = m.turniej ? m.nazwa : `${m.gosp.sk} <b>${m.punkty.gosp}</b> : <b>${m.punkty.gosc}</b> ${m.gosc.sk}`;
+  const moje = m.kariera ? [m.mojNumer] : mojeNumeryWBiegu(m, nr);     // w karierze jedzie się tylko swoim zawodnikiem
   el('pbLista').innerHTML = obs.slice().sort((a, b2) => a.pole - b2.pole).map(o => {
     const mojZ = moje.includes(o.numer);
     return `<div class="pbZaw${mojZ ? ' mojaDr' : ''}">
       <div class="pbKask" style="background:${KASK_KOL[o.kask]}">${'ABCD'[o.pole]}</div>
       <div class="pbOpis"><b>${o.zaw.n}</b>
-        <em>${o.gospodarz ? m.gosp.n : m.gosc.n} · nr ${o.numer} · ${o.zaw.kr}
+        <em>${o.klub || (o.gospodarz ? m.gosp.n : m.gosc.n)} · nr ${o.numer} · ${o.zaw.kr}
         </em><em class="pbStat">siła <b>${o.zaw.s}</b> · start <b>${o.zaw.st}</b> · ślizg <b>${o.zaw.sl}</b> · czytanie toru <b>${o.zaw.ct}</b>${mojZ ? ` · <span class="${szanseZaw(o, obs)[1]}">${szanseZaw(o, obs)[0]}</span>` : ''}</em></div>
-      ${mojZ ? '<button class="opcja wybierzZaw" data-nr="' + o.numer + '">Jadę nim</button>' : ''}
+      ${mojZ ? '<button class="opcja wybierzZaw" data-nr="' + o.numer + '">' + (m.kariera ? 'Pod taśmę' : 'Jadę nim') + '</button>' : ''}
     </div>`;
   }).join('');
   const tor = torMeczu(m, nr);
   rysujMapeToru(el('pbMapa'), tor); el('pbTor').textContent = opisToru(tor, nr);
-  el('pbAkcje').innerHTML =
-    '<button id="pbSymuluj" class="opcja">Przesymuluj ten bieg</button>' +
+  el('pbAkcje').innerHTML = (m.kariera ? '' : '<button id="pbSymuluj" class="opcja">Przesymuluj ten bieg</button>') +
     '<button id="pbWroc" class="opcja">Tabela biegowa</button>';
   el('pbLista').querySelectorAll('.wybierzZaw').forEach(btn => btn.onclick = () => {
     m.mojNumer = +btn.dataset.nr;
@@ -3823,8 +3819,8 @@ function planszaPrzedBiegiem() {
     ukryjEkrany(); el('hud').hidden = false; resize();
     budujBieg(); Audio_.start();
   });
-  el('pbSymuluj').onclick = () => { pokazEkran('ekranProgramu'); rozegrajSymulacje(); };
-  el('pbWroc').onclick = () => { rysujProgram(); pokazEkran('ekranProgramu'); };
+  if (el('pbSymuluj')) el('pbSymuluj').onclick = () => { pokazEkran('ekranProgramu'); rozegrajSymulacje(); };
+  el('pbWroc').onclick = () => { if (m.kariera) { Kariera.dalej(); return; } rysujProgram(); pokazEkran('ekranProgramu'); };
   pokazEkran('planszaBiegu');
 }
 
@@ -3929,7 +3925,7 @@ function decyzjaNominowane(nr) {
 
 /* ---------- karta wyników meczu ---------- */
 function rysujKarte() {
-  const m = G.mecz;
+  const m = G.mecz; el('kmMenu').textContent = 'Do menu';
   const wG = m.punkty.gosp, wS = m.punkty.gosc;
   el('kmTytul').innerHTML = `${m.gosp.n} <b>${wG}</b> : <b>${wS}</b> ${m.gosc.n}`;
   const tabela = (klub, baza) => klub.z.filter(z => z.p <= 8).map(z => {
@@ -4198,8 +4194,8 @@ const doMenuZMeczu = () => {
   if (G.torDoPrzebudowy) zbudujSwiat();
   malujTor(); pokazEkran('menu');
 };
-el('kmMenu').addEventListener('click', doMenuZMeczu);
-el('programMenu').addEventListener('click', doMenuZMeczu);
+el('kmMenu').addEventListener('click', () => { if (Kariera.aktywna()) Kariera.poMeczu(); else doMenuZMeczu(); });
+el('programMenu').addEventListener('click', () => { if (Kariera.aktywna()) Kariera.wyjdz(); else doMenuZMeczu(); });
 el('trening').addEventListener('click', () => { G.telem = true; odpalGre('trening'); });
 el('powtorz').addEventListener('click', () => { G.wykluczeni = []; G.ostrzezenie = false; restartBiegu(); });
 el('doMenu').addEventListener('click', () => { G.tryb = 'bieg'; });
