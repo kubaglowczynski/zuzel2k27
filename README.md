@@ -220,6 +220,12 @@ tor po puszczeniu Q, zamknięciu gazu, mocniejszym skręcie, w przechyle i przy
 kontakcie. Po lądowaniu gra podaje przejechaną drogę i czas. Na linii startu Q
 działa jak Spacja. Kąt i zachowanie są w `jazdaNaKole()` w `js/gra.js`.
 
+### Rekordy
+
+Gra zapamiętuje w przeglądarce (`localStorage`, klucz `zuzel3d.rekordy`) najlepsze
+okrążenie gracza na każdym torze i najdłuższą jazdę na jednym kole. Rekord toru
+widać w panelu czasów. Liczy się tylko okrążenie przejechane w całości i bez upadku.
+
 ### Stadiony
 
 Szybki bieg i trening odbywają się na **torze głównym** (330 m, 15 m szerokości,

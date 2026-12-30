@@ -469,10 +469,46 @@ const G = {
   najlepsza: null, klik: 0
 };
 
+/* ======================= REKORDY ======================= */
+// Zostają w przeglądarce po zamknięciu gry: najlepsze okrążenie na każdym torze
+// (główny albo klubowy) i najdłuższa jazda na jednym kole.
+const Rekordy = (() => {
+  const KLUCZ = 'zuzel3d.rekordy';
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch (e) { /* tryb prywatny albo uszkodzony zapis */ }
+  const okr = d.okr && typeof d.okr === 'object' ? d.okr : {}, stan = { okr, kolo: d.kolo > 0 ? d.kolo : 0 };
+  const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(stan)); } catch (e) { /* tryb prywatny */ } };
+  const tor = () => naGlownym() ? 'glowny' : G.klubGosp.id;
+  return {
+    get kolo() { return stan.kolo; },
+    get okrazenie() { return okr[tor()] > 0 ? okr[tor()] : null; },
+    // zwracają true tylko wtedy, gdy było co poprawiać
+    noweKolo(m) { if (m <= stan.kolo) return false; const byl = stan.kolo > 0; stan.kolo = m; zapisz(); return byl; },
+    noweOkrazenie(t) { const r = this.okrazenie; if (r !== null && t >= r) return false; okr[tor()] = Math.round(t * 1000) / 1000; zapisz(); return r !== null; }
+  };
+})();
+// Liczy się tylko okrążenie przejechane w całości: cofnięcie się za linię
+// i ponowny przejazd też zamyka „okrążenie”, ale bez drugiej strony toru.
+function pilnujRekordu(b) {
+  if (b.prog > TRK.L * 0.4 && b.prog < TRK.L * 0.6) b.polowaOkr = true;
+  if (b.lapTimes.length === (b.okrSprawdzone || 0)) return;
+  b.okrSprawdzone = b.lapTimes.length;
+  const caly = b.polowaOkr; b.polowaOkr = false;
+  if (!caly || !b.okrSprawdzone || b.down > 0) return;
+  const t = b.lapTimes[b.lapTimes.length - 1];
+  if (Rekordy.noweOkrazenie(t)) { b.rekord = t; pokazKomunikat('REKORD TORU', czasTxt(t), 1800); el('komunikat').classList.add('podp'); }
+}
+
 /* ======================= WEJŚCIE ======================= */
+// Na torze te klawisze należą do gry. W menu Tab i strzałki działają jak zwykle.
+const naTorze = () => G.faza !== 'menu' && !el('hud').hidden && el('wyniki').hidden;
 const KL = {};
 const dotyk = { gaz: 0, lewo: 0, prawo: 0, sprzeglo: 0, kolo: 0 };
 addEventListener('keydown', e => {
+  // Musi być przed sprawdzeniem powtórzeń: przytrzymany Tab powtarza się i drugie
+  // zdarzenie przenosiło zaznaczenie na przyciski i pasek adresu przeglądarki.
+  if (e.code === 'Tab' && naTorze()) e.preventDefault();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && naTorze()) e.preventDefault();
   if (e.repeat) return;
   KL[e.code] = 1;
   if (e.code === 'KeyC') { G.kamera = (G.kamera + 1) % 3; G.kamGracza = G.kamera; }
@@ -485,7 +521,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') Obsluga.pomin();
   if (e.code === 'KeyF') licznikFps.przelacz();
-  if (e.code === 'Tab') { e.preventDefault(); G.kamOdwrocona = !G.kamOdwrocona; }
+  if (e.code === 'Tab' && naTorze()) G.kamOdwrocona = !G.kamOdwrocona;
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
     G.jasnosc = clamp(G.jasnosc + (e.code === 'BracketRight' ? 0.06 : -0.06), 0.50, 1.60);
     renderer.toneMappingExposure = G.jasnosc;
@@ -504,7 +540,6 @@ addEventListener('keydown', e => {
     pokazKomunikat(poz.n, 'poziom zmieniony w locie', 1400);
   }
   if (e.code === 'Escape') { if (G.faza !== 'menu') doMenu(); }
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => { KL[e.code] = 0; });
 addEventListener('blur', () => {
@@ -2544,9 +2579,8 @@ function jazdaNaKole(b, w, inp, dt) {
   if (b.kolo > 0.15) { b.koloT += dt; b.koloM += b.speed * dt; }
   else if (b.koloT > 0 && b.kolo < 0.04) {
     if (b.koloT > 0.8) {
-      const m = Math.round(b.koloM), rekord = m > (G.rekordKola || 0);
-      if (rekord) G.rekordKola = m;
-      pokazKomunikat('NA JEDNYM KOLE', `${m} m · ${b.koloT.toFixed(1).replace('.', ',')} s` + (rekord ? ' — najdłużej do tej pory' : ''), 1500);
+      const m = Math.round(b.koloM), rekord = Rekordy.noweKolo(m);
+      pokazKomunikat('NA JEDNYM KOLE', `${m} m · ${b.koloT.toFixed(1).replace('.', ',')} s` + (rekord ? ' — rekord!' : ''), 1500);
       el('komunikat').classList.add('podp');
     }
     b.koloT = 0; b.koloM = 0;
@@ -2682,6 +2716,7 @@ function krokFizyki(dt) {
       if (b.gracz) pokazKomunikat('UPADEK', 'bieg zakończony', 2200);
     }
     if (b.lap === 0 && !b._zer) { b._zer = true; b.lapTimes = []; b.lastLapT = G.t; }
+    if (b.gracz) pilnujRekordu(b);
     if (G.faza === 'trening' && b.gracz) probkujTrening(b);
     if (G.tryb !== 'trening' && !b.finished && b.lap >= G.okrazen) {
       b.finished = true; b.finishT = G.t - G.startT;
@@ -3043,7 +3078,8 @@ function aktualizujHUD(dt) {
   ustawHTML('czasy',
     `bieżąca <b>${czasTxt(Math.max(0, teraz))}</b><br>` +
     `ostatnia <b>${czasTxt(ost)}</b><br>` +
-    `najlepsza <b class="naj">${czasTxt(naj)}</b>`);
+    `najlepsza <b class="naj">${czasTxt(naj)}</b><br>` +
+    `rekord toru <b>${czasTxt(Rekordy.okrazenie)}</b>`);
 }
 const _hudCache = {};
 function ustawTekst(id, v) { v = String(v); if (_hudCache[id] !== v) { _hudCache[id] = v; el(id).textContent = v; } }
@@ -3092,7 +3128,8 @@ function rysujCzasyTreningu(b) {
   ustawHTML('czasy',
     `bieżąca <b>${czasTxt(Math.max(0, teraz))}</b><br>` +
     `ostatnia <b>${czasTxt(ost)}</b><br>` +
-    `najlepsza <b class="naj">${czasTxt(naj)}</b>` + dTxt);
+    `najlepsza <b class="naj">${czasTxt(naj)}</b><br>` +
+    `rekord toru <b>${czasTxt(Rekordy.okrazenie)}</b>` + dTxt);
 }
 
 /* ======================= PRZEBIEG BIEGU ======================= */
@@ -3141,7 +3178,7 @@ function koniecBiegu(wykluczony) {
   kol.forEach((b, i) => { b.punkty = b.finished ? (PKT[i] !== undefined ? PKT[i] : 0) : 0; });
   const ja = G.gracz;
   const miejsce = kol.indexOf(ja) + 1;
-  el('wynikTytul').textContent = wykluczony ? 'Wykluczony z biegu' :
+  el('wynikTytul').textContent = wykluczony ? 'Wykluczony z biegu' : ja.upadl ? 'Upadek — bieg nieukończony' : !ja.finished ? 'Bieg nieukończony' :
     (miejsce === 1 ? 'Wygrany bieg' : `Meta na ${miejsce}. pozycji`);
   el('wynikTabela').innerHTML = kol.map((b, i) => `
     <tr class="${b.gracz ? 'ja' : ''}">
@@ -3157,7 +3194,7 @@ function koniecBiegu(wykluczony) {
   const naj = ja.lapTimes.length ? Math.min(...ja.lapTimes) : null;
   el('wynikOpis').innerHTML = wykluczony
     ? 'Sędzia wykluczył Cię za dotknięcie taśmy. W żużlu taśma jest święta — czekaj na jej ruch, nie na własny odruch.'
-    : `Twoja najlepsza kolejka: <b style="color:#7ee08e">${czasTxt(naj)}</b>. ` +
+    : `Twoja najlepsza kolejka: <b style="color:#7ee08e">${czasTxt(naj)}</b>${ja.rekord ? ' — nowy rekord toru' : ''}. ` +
       `Punkty w biegu: <b style="color:#ffe7bc">${ja.punkty}</b> (3–2–1–0).` +
       (ja.falls ? ` Upadki: ${ja.falls}.` : '');
   el('wyniki').hidden = false;
@@ -4126,6 +4163,7 @@ function budujMenu() {
 function odpalGre(tryb) {
   G.tryb = tryb;
   el('menu').hidden = true; el('hud').hidden = false; resize();
+  if (document.activeElement) document.activeElement.blur();      // Spacja nie może „klikać” przycisku z menu
   G.wykluczeni = []; G.ostrzezenie = false;
   budujBieg();
   Audio_.start();
