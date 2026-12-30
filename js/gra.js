@@ -3523,7 +3523,9 @@ function pokazEkran(id) {
 }
 function ukryjEkrany() { pokazEkran(null); }
 
-const herb = k => `<span class="herb" style="--b1:${k.b1};--b2:${k.b2}">${k.sk}</span>`;
+// napis ciemny na jasnej barwie klubu, biały na ciemnej
+const jasnosc = h => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11) / 255; };
+const herb = k => `<span class="herb" style="--b1:${k.b1};--b2:${k.b2}${jasnosc(k.b1) < 0.45 ? ';color:#fff' : ''}">${k.sk}</span>`;
 
 function rysujWyborDruzyn() {
   const lista = liga => KLUBY.filter(k => k.lg === liga).map(k => `
@@ -3795,7 +3797,7 @@ function szanseZaw(o, obs) {
 function planszaPrzedBiegiem() {
   const m = G.mecz, nr = m.bieg;
   const obs = obsadaBiegu(m, nr);
-  el('pbTytul').textContent = m.program[nr - 1].nazwa || `Bieg ${nr} z ${m.turniej ? 20 : 15}`;
+  el('pbTytul').textContent = m.program[nr - 1].nazwa || `Bieg ${nr} z ${m.turniej ? m.licz : 15}`;
   el('pbOpis').hidden = !!m.kariera;
   el('pbWynik').innerHTML = m.turniej ? m.nazwa : `${m.gosp.sk} <b>${m.punkty.gosp}</b> : <b>${m.punkty.gosc}</b> ${m.gosc.sk}`;
   const moje = m.kariera ? [m.mojNumer] : mojeNumeryWBiegu(m, nr);     // w karierze jedzie się tylko swoim zawodnikiem

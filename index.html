@@ -267,7 +267,7 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
   <div id="dtOpcje" class="dtOpcje"></div>
 </div></div>
 
-<!-- treść ekranów kariery składa js/kariera.js -->
+<!-- treść ekranów kariery składa js/kariera-ekrany.js -->
 <div id="kariera" class="ekran" hidden><div class="ekWrap szeroki" id="karTresc"></div></div>
 
 <div id="kartaMeczu" class="ekran" hidden><div class="ekWrap szeroki">
@@ -514,37 +514,82 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 .zaslona #rezygnujBtn{pointer-events:auto;padding:12px 20px}#pauza:not([hidden]){pointer-events:auto}
 
 /* ---------- KARIERA ---------- */
-#karTresc h3{font-family:var(--disp);font-size:18px;font-weight:600;color:#b4c3cf;margin:14px 0 7px}
+#karTresc h3{font-family:var(--disp);font-size:18px;font-weight:600;color:#b4c3cf;margin:18px 0 7px}
 #karTresc .opcja:disabled{opacity:.42;cursor:default}
 #karTresc .opcja.gl{flex:2}
-.karGlowa{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:20px;align-items:start;padding-bottom:12px;border-bottom:1px solid #22303d}
-.karGlowa h2{margin:0;font-size:clamp(23px,3vw,34px);line-height:1.1}.karGlowa p{font-size:13px;color:#9fb0bf;line-height:1.6}.karGlowa p b{color:#dfe7ee}.karGlowa .herb{margin-left:0;margin-right:7px}
-.karGlowa .karKasa{font-family:var(--disp);font-size:23px;color:var(--jupiter);line-height:1.3;margin-top:3px}
+#karMenu:only-child{flex:0 1 230px}
+#karTresc{min-height:96vh;min-height:96dvh}                 /* zakładki zostają w miejscu, gdy treść jest krótka */
+#karTresc{--k-liga:#ffe7bc;--k-jun:#86cf98;--k-kraj:#f0957f;--k-swiat:#86b8ee;--k-kadra:#f2f4f6}
+.k-liga{--k:var(--k-liga)}.k-jun{--k:var(--k-jun)}.k-kraj{--k:var(--k-kraj)}.k-swiat{--k:var(--k-swiat)}.k-kadra{--k:var(--k-kadra)}
+.karGlowa{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 28px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #22303d}
+.karGlowa h2{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.15}.karGlowa p{font-size:13px;color:#9fb0bf;line-height:1.6}.karGlowa p b{color:#dfe7ee}.karGlowa .herb{margin-left:0;margin-right:7px}
+.karGlowa dl{display:flex;gap:22px;flex-wrap:wrap}.karGlowa dt{font-size:12px;color:#8fa0ae}.karGlowa dd{margin:0;font-family:var(--disp);font-size:19px;color:#e6edf3;font-variant-numeric:tabular-nums}.karGlowa dd.kasa{color:var(--jupiter)}
 .karPas{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#9fb0bf;padding:4px 0}
 .karPas span{width:104px;flex:none}.karPas i{flex:1;height:7px;background:#1e2a35}.karPas b{display:block;height:100%;background:var(--jupiter)}
-.karPas em{font-style:normal;width:44px;color:#e6edf3;font-variant-numeric:tabular-nums}.karPas small{margin-left:4px;font-size:11px}.karPas.zle b{background:#e8332a}
-.plus{color:#7ee08e}.minus{color:#ff7d6b}
-.karKarty{margin:12px 0}
-.karWyd{background:#101922;border:1px solid #2a3947;padding:12px 14px;margin-bottom:10px}
+.karPas em{font-style:normal;min-width:44px;color:#e6edf3;font-variant-numeric:tabular-nums}.karPas small{margin-left:4px;font-size:11px}.karPas.zle b{background:#e8332a}
+.karPrzerwa{height:8px}
+.plus{color:#7ee08e}.minus{color:#ff7d6b}.karNie{color:#8fa0ae}
+.karKarty{margin:12px 0}.karKarty .opcja{padding-left:8px;padding-right:8px}
+.karIle{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#e8332a;color:#fff;font:700 11px/18px var(--body);text-align:center}
+.karUklad{display:grid;grid-template-columns:1.55fr 1fr;gap:10px 26px;align-items:start}.karUklad>div>h3:first-child{margin-top:0!important}
+.karWyd{background:#101922;border:1px solid #2a3947;padding:13px 15px;margin-bottom:10px}.karWyd[class*="k-"]{border-top:3px solid var(--k)}
 #karTresc .karWyd h3{margin:0 0 4px;font-size:21px;color:#e6edf3}.karWyd p{font-size:13.5px;line-height:1.6;color:#a9b8c4}.karWyd .opcje{margin-top:10px}.karWyd p b{color:#e6edf3}
-.karWyd .opcja{padding:12px;font-size:14px}
-.karAkcje{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
-.karAkcje .opcja{min-width:0}.karZaw{margin-top:12px}
+.karWyd .opcja{padding:12px 8px;font-size:14px}.karWyd p.karData,.karData{font-size:12.5px;color:#8fa0ae;margin-bottom:2px}
+.karAkcje{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}.karAkcje .opcja{min-width:0}
+.karPlan{margin-top:7px}.karLink{background:none;border:0;padding:0;color:#ffe7bc;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.karPasekPoczty{display:block;width:100%;padding:10px 14px;margin-bottom:10px;background:#2a1a18;border:1px solid #7a3a30;color:#ffd9cf;font-size:14px;text-align:left}
+.karDalejL{list-style:none;font-size:13px}.karDalejL li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #1a2531;color:#c9d4dd}.karDalejL span:nth-child(2){flex:1}.karDalejL em{font-style:normal;color:#8fa0ae;white-space:nowrap}
+.karZnak{flex:none;width:52px;padding:2px 0;background:var(--k);color:#12181e;font:700 11px var(--body);text-align:center}
+.karRywal{display:flex;align-items:baseline;justify-content:center;gap:14px;font-size:14px;color:#c9d4dd}.karRywal span{flex:1}.karRywal span:first-child{text-align:right}.karRywal b{font-family:var(--disp);font-size:24px;color:#ffe7bc;white-space:nowrap}
 .karCele,.karWiesci{list-style:none;font-size:13px;line-height:1.5;color:#c9d4dd}
 .karCele li,.karWiesci li{padding:6px 0;border-bottom:1px solid #1a2531}.karCele em{display:block;font-style:normal;font-size:12px;color:#8fa0ae}
-.karCele .tak em{color:#7ee08e}.karCele .nie em{color:#ff9d8f}
+.karCele .tak em{color:#7ee08e}.karCele .nie em{color:#ff9d8f}.karTrof{max-height:300px;overflow:auto}
 .karSez{font-size:13px;line-height:1.7;color:#a9b8c4}.karSez b{color:#ffe7bc}
 .karInfo{margin:8px 0;font-size:13.5px;line-height:1.5;color:#ffe7bc;text-align:center}.karInfo:empty{display:none}
 .karTab th{font:600 11px var(--body);color:#8fa0ae;text-align:left;padding:4px}
-.karTurniej{grid-template-columns:1.5fr 1fr}.karSrodek{text-align:center}
-.karKreska td{border-bottom:1px solid var(--jupiter)}
+.karTurniej{grid-template-columns:1.5fr 1fr}.karSrodek{text-align:center}.karDruz{margin-bottom:10px}.karDruz i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
+.karKreska td{border-bottom:1px solid var(--jupiter)}.karWaskie{max-width:620px}.karPod{margin-bottom:12px}
 .wZaw.toJa{background:var(--jupiter);color:#12181e}.wZaw.toJa b{color:#7a2e00}.toTy{color:#ffe7bc;font-size:12px}
+/* skrzynka */
+.karPoczta{display:grid;grid-template-columns:minmax(230px,1fr) 1.9fr;gap:16px;align-items:start}
+.karListy{list-style:none;max-height:58vh;overflow:auto;border:1px solid #22303d;background:#0f1720}
+.karList{display:block;width:100%;padding:9px 12px;background:none;border:0;border-bottom:1px solid #1a2531;border-left:3px solid transparent;color:#9fb0bf;font:13px/1.45 var(--body);text-align:left;cursor:pointer}
+.karList b{display:block;font-weight:500;color:#c9d4dd}.karList span{font-size:12px}.karList em{display:block;font-style:normal;font-size:12px;color:#ffb066}
+.karList.nowy b{font-weight:700;color:#fff}.karList:hover{background:#16212c}.karList.wyb{background:#1a2937;border-left-color:var(--jupiter)}
+.karTekst{background:#101922;border:1px solid #2a3947;padding:16px 18px}#karTresc .karTekst h3{margin:2px 0 10px;font-size:22px;color:#e6edf3}.karTekst>p{font-size:14.5px;line-height:1.65;color:#c3cfd9;margin-bottom:10px;max-width:62ch}
+.karOdpowiedzi{display:grid;gap:7px;margin:14px 0 8px}.karOdpowiedzi .opcja{padding:12px 14px;text-align:left}.karOdpowiedzi small,.karOferty small{display:block}
+.karTekst>.karWynik{border-top:1px solid #2a3947;padding-top:10px;color:#e6edf3}.karWynik span{color:#8fa0ae}
+/* kalendarz */
+.karMies{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}#karTresc .karMies h3{margin:0;font-size:22px;color:#e6edf3}.karMies .opcja{flex:none;width:46px;padding:7px 0;font-size:20px;line-height:1}
+.karSiatka{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.karSiatka>i{font:600 12px var(--body);color:#8fa0ae;text-align:center;padding-bottom:2px}
+.karSiatka>div{min-height:62px;padding:3px;background:#121c26}.karSiatka>div.pusty{background:none}.karSiatka>div.wolny{background:#0e161e}.karSiatka>div.dzis{box-shadow:inset 0 0 0 2px var(--jupiter)}
+.karSiatka s{display:block;text-decoration:none;font-size:11px;color:#7f8f9d;padding-left:2px;font-variant-numeric:tabular-nums}
+.karWpis{display:block;width:100%;margin-top:2px;padding:4px 3px;border:1px solid var(--k);background:var(--k);color:#12181e;font:700 11.5px/1.2 var(--body);text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap}
+.karWpis b{float:right;font-weight:600}.karWpis.obce{background:none;color:var(--k);border-color:transparent;opacity:.62}.karWpis.byl:not(.obce){background:#1b2733;color:var(--k);border-color:#1b2733}
+.karWpis.wyb{outline:2px solid #fff;outline-offset:0;opacity:1}.karWpis:hover{opacity:1}.karOkno{display:block;margin-top:2px;padding:4px 3px;background:#3a4a58;color:#e6edf3;font:600 11px var(--body)}
+.karLegenda{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:9px;font-size:12px;color:#9fb0bf}.karLegenda i{display:inline-block;width:11px;height:11px;margin-right:5px;background:var(--k);vertical-align:-1px}.karLegenda .obce i{background:none;border:1px solid #6a7a88}
+/* rozwój */
+.karDroga{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.karDroga section{background:#0f1720;border-top:3px solid #2a3947;padding:12px 14px}.karDroga .teraz{border-top-color:var(--jupiter);background:#141f2a}.karDroga .byl{border-top-color:#4f7d5b}
+.karDroga h4,.karDrzewko h4{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--disp);font-size:19px;font-weight:600;color:#e6edf3}.karDroga h4 span,.karDrzewko h4 span{font:12px var(--body);color:#8fa0ae}
+.karDroga p{font-size:12.5px;line-height:1.5;color:#9fb0bf;margin:4px 0 8px}.karDroga ul{list-style:none}
+.karDroga li{position:relative;padding:4px 0 4px 20px;font-size:13px;line-height:1.35}.karDroga li:before{content:"";position:absolute;left:0;top:8px;width:9px;height:9px;border:1px solid #6a7a88;border-radius:50%}.karDroga li.tak:before{background:#7ee08e;border-color:#7ee08e}
+.karDroga li b{display:block;font-weight:500;color:#c9d4dd}.karDroga li span{font-size:12px;color:#8fa0ae}.karDroga li.tak span{color:#7ee08e}
+.karPR{display:grid;grid-template-columns:auto minmax(220px,1fr) 1.4fr;gap:6px 22px;align-items:center;margin-bottom:10px;font-size:14px;color:#c9d4dd}.karPR p b{font-family:var(--disp);font-size:24px;color:var(--jupiter)}.karPR .karSez b{font-size:inherit}.karPR .karPas span{width:auto}
+.karDrzewko{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.karStop{display:block;width:100%;margin-top:6px;padding:9px 10px;background:#0f1720;border:1px solid #22303d;color:#7f8f9d;font:12px/1.4 var(--body);text-align:left}.karStop b{display:block;font-weight:600;font-size:13px}.karStop em{display:block;margin-top:4px;font-style:normal;color:#8fa0ae}
+.karStop.ma{background:#1d2b22;border-color:#3c5540;color:#a9c4b0}.karStop.ma b{color:#d6e6d8}.karStop.nast{color:#a9b8c4}.karStop.nast b{color:#e6edf3}.karStop.nast:not(:disabled){border-color:var(--jupiter);cursor:pointer}.karStop.nast:not(:disabled) em{color:var(--jupiter);font-weight:600}.karStop.nast:not(:disabled):hover{background:#1a2937}
+/* oferty, garaż */
+.karOferty{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.karOferta{display:flex;flex-direction:column;background:#101922;border:1px solid #2a3947;padding:13px 15px}.karOferta.wycof{opacity:.5}
+.karOferta h4{font-family:var(--disp);font-size:18px;font-weight:600;color:#e6edf3}.karOferta .herb{margin-left:0}.karOferta p{font-size:13px;line-height:1.6;color:#a9b8c4;margin-top:4px}.karOferta p b{color:#ffe7bc}.karOferta .karOdp{color:#ffb066}.karOferta .opcje{margin-top:auto;padding-top:10px}.karOferta .opcja{padding:10px 8px;font-size:13px}.karOferta .opcja.gl{flex:1 1 100%!important}
+.karOsoba{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #1a2531}.karOsoba p{flex:1.3}.karOsoba span{font-size:12.5px;color:#8fa0ae}.karOsoba .opcje{flex:1;margin:0}.karOsoba .opcja{padding:9px 6px;font-size:12.5px}
 .karPole{display:block;font-family:var(--disp);font-size:18px;color:#b4c3cf}
 .karPole input{display:block;width:min(420px,100%);margin-top:6px;padding:11px 12px;background:#0f1720;border:1px solid #2e3f4d;color:#e6edf3;font:500 16px var(--body)}
-.karPole input:focus{outline:2px solid var(--jupiter);outline-offset:1px}
+.karPole input:focus{outline:2px solid var(--jupiter);outline-offset:1px}#karTresc button:focus-visible{outline:2px solid var(--jupiter);outline-offset:2px}
 .karKluby{max-height:200px}
 #kariera details{margin-top:10px}#kariera summary{cursor:pointer;font-family:var(--disp);font-size:16px;color:#b4c3cf}
-@media(max-width:760px){.karGlowa,.karTurniej{grid-template-columns:1fr;gap:10px}#karTresc .opcja small{display:block}.karKarty .opcja{flex:1 1 30%}}
+@media(max-width:980px){.karDrzewko{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.karPR{grid-template-columns:1fr}}
+@media(max-width:760px){#karTresc .przyciski,#akcjaBiegu{flex-wrap:wrap}#karTresc .przyciski .opcja{flex:1 1 45%}.karPod .opcja{flex:1 1 30%}.karWyd .opcja{font-size:13px;flex-basis:auto;padding:12px 6px}.karUklad,.karPoczta,.karTurniej,.karDroga{grid-template-columns:minmax(0,1fr)}#karTresc .opcja small{display:block}.karKarty .opcja{flex:1 1 30%}.karListy{max-height:34vh}.karGlowa dl{gap:16px}.karGlowa dd{font-size:17px}
+  .karWpis{font-size:9.5px;padding:3px 1px;text-align:center;letter-spacing:-.02em}.karWpis b{float:none;display:block;font-size:9px}.karSiatka{gap:2px}.karSiatka>div{padding:1px;min-height:52px}.karOkno{font-size:9px}.karOsoba{flex-wrap:wrap}.karOsoba p,.karOsoba .opcje{flex:1 1 100%}}
 
 /* ---------- zasłony ---------- */
 .zaslona{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
@@ -608,6 +653,10 @@ h1 span{display:block;font-size:.34em;font-weight:600;letter-spacing:.30em;color
 <script src="js/ai.js"></script>
 <script src="js/liga.js"></script>
 <script src="js/gra.js"></script>
+<script src="js/rozwoj.js"></script>
+<script src="js/sezon.js"></script>
+<script src="js/poczta.js"></script>
+<script src="js/kariera-ekrany.js"></script>
 <script src="js/kariera.js"></script>
 </body>
 </html>

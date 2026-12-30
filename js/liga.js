@@ -1,6 +1,6 @@
 /* =====================================================================
    LIGA — wszystko, co w karierze dzieje się poza torem gracza
-   Terminarz, szybkie mecze, tabele, play-offy, turnieje i zima między sezonami.
+   Terminarz, szybkie mecze, tabele, play-offy, turnieje, czwórmecze i zima.
    Same obliczenia, bez ekranów (te są w js/kariera.js).
 
    Układ sezonu odwzorowany na polskiej lidze: runda zasadnicza każdy z każdym
@@ -15,6 +15,11 @@ const LIGI_KOLEJNO = ['ekstraliga', '1liga', '2liga'];
 const TABELA16 = [[3, 4, 2, 1], [8, 7, 6, 5], [11, 9, 12, 10], [15, 16, 14, 13], [13, 5, 1, 9], [14, 2, 10, 6], [7, 15, 11, 3],
   [12, 8, 4, 16], [1, 6, 16, 11], [2, 12, 5, 15], [9, 3, 8, 14], [10, 13, 7, 4], [12, 14, 1, 7], [8, 11, 13, 2], [5, 10, 3, 16],
   [6, 15, 9, 4], [10, 1, 15, 8], [16, 7, 2, 9], [6, 3, 13, 12], [4, 11, 14, 5]];
+// Czwórmecz: cztery drużyny po czterech (numery 1–4, 5–8, 9–12, 13–16). W każdym biegu
+// jedzie jeden z każdej drużyny, każdy trafia na każdego rywala raz i startuje z każdego
+// pola. Biegi 17–20 to piąta seria: od najsłabszych w drużynach do najlepszych.
+const TABELA_CZW = [[4, 14, 11, 6], [1, 5, 9, 13], [3, 10, 8, 16], [15, 7, 2, 12], [11, 16, 7, 1], [14, 2, 10, 5], [8, 4, 15, 9], [13, 6, 12, 3],
+  [6, 9, 16, 2], [7, 13, 4, 10], [5, 15, 3, 11], [12, 8, 1, 14], [9, 3, 14, 7], [10, 1, 6, 15], [2, 11, 13, 8], [16, 12, 5, 4]];
 
 const Liga = (() => {
   const los = (a, b) => a + (b - a) * Math.random(), losC = (a, b) => Math.floor(los(a, b + 1)), wyb = t => t[Math.floor(Math.random() * t.length)];
@@ -162,22 +167,54 @@ const Liga = (() => {
     const s = { ekstraliga: los(34, 62), '1liga': los(30, 54), '2liga': los(26, 46) }[lg], c = () => Math.round(clamp(s + los(-9, 9), 18, 95));
     return { id: 'n' + Date.now().toString(36) + (kolejnyId++), n: wyb(IMIONA) + ' ' + wyb(NAZWISKA), r: 'j', kr: 'PL', s: Math.round(s), st: c(), sl: c(), ct: c(), ag: losC(45, 85), sj: losC(8, 92), w: wiek || losC(16, 18) };
   }
+  // Zagraniczni juniorzy do mistrzostw świata i Europy. Osoby zmyślone.
+  const KRAJE = {
+    DK: { n: 'Dania', b1: '#c8102e', b2: '#ffffff', i: ['Rasmus', 'Emil', 'Villads', 'Bastian', 'Malthe', 'Storm'], z: ['Holmgaard', 'Bjerregaard', 'Lauridsen', 'Vestergren', 'Kjeldsen', 'Damgaard'] },
+    SE: { n: 'Szwecja', b1: '#005293', b2: '#fecb00', i: ['Albin', 'Noel', 'Melker', 'Sixten', 'Ludvig', 'Casper'], z: ['Hallström', 'Ekdahl', 'Sandqvist', 'Norberg', 'Rosenlund', 'Tornell'] },
+    GB: { n: 'Wielka Brytania', b1: '#12307c', b2: '#cf142b', i: ['Archie', 'Callum', 'Freddie', 'Toby', 'Rhys', 'Alfie'], z: ['Whitlock', 'Harcourt', 'Pemberton', 'Ashdown', 'Colley', 'Thorne'] },
+    AU: { n: 'Australia', b1: '#00713a', b2: '#ffcd00', i: ['Lachlan', 'Cooper', 'Jarrah', 'Beau', 'Angus', 'Flynn'], z: ['Kirkwood', 'Barnaby', 'Lindeman', 'Parkhill', 'Radford', 'Mercer'] },
+    CZ: { n: 'Czechy', b1: '#11457e', b2: '#d7141a', i: ['Matyáš', 'Vojtěch', 'Ondřej', 'Šimon'], z: ['Hrubeš', 'Kolman', 'Vávra', 'Beneda'] },
+    DE: { n: 'Niemcy', b1: '#20242a', b2: '#ffce00', i: ['Jonas', 'Moritz', 'Lennard', 'Till'], z: ['Brunkhorst', 'Eichner', 'Sievers', 'Vogt'] },
+    LV: { n: 'Łotwa', b1: '#9e3039', b2: '#ffffff', i: ['Edgars', 'Rihards', 'Kristaps'], z: ['Zariņš', 'Ozols', 'Kalviņš'] },
+    UA: { n: 'Ukraina', b1: '#0057b7', b2: '#ffd700', i: ['Danyło', 'Ostap', 'Tymur'], z: ['Hrynczuk', 'Koweł', 'Sawczyn'] },
+    PL: { n: 'Polska', b1: '#dc143c', b2: '#ffffff' }
+  };
+  function mlodyZag(kr, wiek) {
+    const k = kr && KRAJE[kr] && kr !== 'PL' ? kr : wyb(['DK', 'DK', 'SE', 'SE', 'GB', 'GB', 'AU', 'AU', 'CZ', 'DE', 'LV', 'UA']), w = wiek || losC(16, 20), g = 34 + (w - 16) * 4;
+    const s = los(g, g + 20), c = () => Math.round(clamp(s + los(-9, 9), 18, 95));
+    return { id: 'z' + Date.now().toString(36) + (kolejnyId++), n: wyb(KRAJE[k].i) + ' ' + wyb(KRAJE[k].z), r: 'j', kr: k, s: Math.round(s), st: c(), sl: c(), ct: c(), ag: losC(45, 85), sj: losC(8, 92), w };
+  }
+  const ILU_ZAG = 24, W_SZKOLCE = 2;
+  // Szkółki klubów: po dwóch juniorów czekających na miejsce w składzie. Jadą w lidze juniorów.
+  const zeSzkolki = (lg, id) => ({ ...mlody(lg === 'ekstraliga' ? '1liga' : '2liga', losC(16, 18)), klub: id });
+  function szkolki(kluby) { return Object.keys(kluby).flatMap(id => Array.from({ length: W_SZKOLCE }, () => zeSzkolki(kluby[id].lg, id))); }
+  const swiatowi = () => Array.from({ length: ILU_ZAG }, () => mlodyZag());
+  // Najlepsi rosną coraz wolniej, więc junior nie dogania mistrza świata w trzy zimy.
+  const wzrost = (z, d) => zmien(z, d > 0 ? d * clamp((104 - z.s) / 40, 0.2, 1) : d);
+  const rozrzut = (t, m) => Math.sqrt(t.reduce((a, z) => a + (z.s - m) ** 2, 0) / t.length);
   const zmien = (z, d) => { for (const k of ['s', 'st', 'sl', 'ct']) z[k] = Math.round(clamp(z[k] + d * (k === 's' ? 1 : los(0.5, 1.2)), 22, 97)); };
   // Gracza w składach już nie ma (zdejmuje go kariera). Zostaje osiem miejsc: 1–5 seniorzy, 6–7 juniorzy, 8 rezerwa.
-  function zima(kluby) {
+  // Szkółki i zagraniczni juniorzy rosną razem z ligą; po 21. roku życia trafiają na rynek.
+  function zima(kluby, akad, swiat) {
     const ids = Object.keys(kluby), seniorzy = () => ids.flatMap(id => kluby[id].z.filter(z => z.p <= 5));
-    const sr = t => t.reduce((a, z) => a + z.s, 0) / t.length, przed = sr(seniorzy());
+    const sr = t => t.reduce((a, z) => a + z.s, 0) / t.length, wzor = KLUBY.flatMap(k => k.z.filter(z => z.p <= 5)), WZOR = sr(wzor), ROZ = rozrzut(wzor, WZOR);
     for (const id of ids) for (const z of kluby[id].z) {
       z.w++;
-      zmien(z, z.w <= 21 ? los(1, 9) : z.w <= 27 ? los(-2, 5) : z.w <= 33 ? los(-4, 3) : z.w <= 37 ? los(-6, 1.5) : los(-9, 0));
+      wzrost(z, z.w <= 21 ? los(1, 9) : z.w <= 27 ? los(-2, 5) : z.w <= 33 ? los(-4, 3) : z.w <= 37 ? los(-6, 1.5) : los(-9, 0));
     }
-    const pula = [];
+    for (const z of [...akad, ...swiat]) { z.w++; wzrost(z, los(1, 9)); }
+    const pula = swiat.filter(z => z.w > 21), zostali = swiat.filter(z => z.w <= 21); swiat.length = 0; swiat.push(...zostali); while (swiat.length < ILU_ZAG) swiat.push(mlodyZag(null, losC(16, 18)));
+    const mlodzi = akad.filter(z => z.w <= 21); pula.push(...akad.filter(z => z.w > 21)); akad.length = 0;
     for (const id of ids) {
       const k = kluby[id]; k.z = k.z.filter(z => !(z.w > 36 && Math.random() < (z.w - 35) * 0.13));
       const sen = k.z.filter(z => z.w > 21), jun = k.z.filter(z => z.w <= 21).sort((a, b) => b.s - a.s);
       sen.sort((a, b) => b.s - a.s);
       const zostaje = sen.slice(0, 5).filter((z, i) => Math.random() > (i < 2 ? 0.16 : 0.34));
-      pula.push(...sen.filter(z => !zostaje.includes(z)), ...jun.slice(2)); k.z = zostaje; k.j = jun.slice(0, 2);
+      pula.push(...sen.filter(z => !zostaje.includes(z))); k.z = zostaje;
+      // o dwa miejsca juniorów rywalizuje też szkółka klubu
+      const kand = [...jun, ...mlodzi.filter(z => z.klub === id)].sort((a, b) => b.s - a.s); k.j = kand.slice(0, 2); k.j.forEach(z => { delete z.klub; });
+      akad.push(...kand.slice(2, 2 + W_SZKOLCE).map(z => ({ ...z, klub: id, r: 'j', p: 0 })));
+      while (akad.filter(z => z.klub === id).length < W_SZKOLCE) akad.push(zeSzkolki(k.lg, id));
     }
     // Kluby wybierają po kolei od najwyższej ligi; pieniądze i ambicja nie zawsze trafiają w najlepszego.
     const kolej = LIGI_KOLEJNO.flatMap(lg => ids.filter(id => kluby[id].lg === lg).sort(() => Math.random() - 0.5));
@@ -188,10 +225,18 @@ const Liga = (() => {
       const z = kand[Math.min(losC(0, doboru[k.lg]), kand.length - 1)] || mlody(k.lg, 22);
       const i = pula.indexOf(z); if (i >= 0) pula.splice(i, 1); k.z.push(z);
     }
-    // Poziom całej stawki ma być co sezon podobny, inaczej liga z roku na rok by słabła albo puchła.
-    const kor = clamp(przed - sr(ids.flatMap(id => kluby[id].z)), -4, 4);
+    // Każdy klub musi mieć w podstawowym składzie kogoś do 24 lat, jak w regulaminie ligi.
+    for (const id of kolej) {
+      const k = kluby[id]; if (k.z.some(z => z.w <= 24)) continue;
+      k.z.sort((a, b) => b.s - a.s); const za = k.z.pop(), kand = pula.filter(z => z.w > 21 && z.w <= 24).sort((a, b) => b.s - a.s)[0];
+      if (kand) pula.splice(pula.indexOf(kand), 1);
+      const u = kand || { ...mlody(k.lg, losC(22, 24)), s: Math.round(clamp(za.s - los(0, 7), 30, 90)) }; pula.push(za); k.z.push(u);
+    }
+    // Poziom i rozrzut stawki mają być co sezon takie jak na początku gry. Bez tego liga z roku na rok
+    // by się spłaszczała i po dziesięciu sezonach nie byłoby już zawodników klasy mistrza świata.
+    const teraz = ids.flatMap(id => kluby[id].z), ile = sr(teraz), sk = clamp(ROZ / rozrzut(teraz, ile), 0.9, 1.2);
     for (const id of ids) {
-      const k = kluby[id]; k.z.forEach(z => zmien(z, kor)); k.z.sort((a, b) => b.s - a.s);
+      const k = kluby[id]; k.z.forEach(z => zmien(z, clamp(WZOR + (z.s - ile) * sk - z.s, -6, 6))); k.z.sort((a, b) => b.s - a.s);
       while (k.j.length < 2) k.j.push(mlody(k.lg));
       const rez = pula.filter(z => z.s < 60).sort((a, b) => b.s - a.s)[losC(0, 6)] || mlody(k.lg, 19); pula.splice(pula.indexOf(rez) >>> 0, 1);
       // numery w programie nie idą po sile, jak w prawdziwych awizowanych składach
@@ -203,45 +248,66 @@ const Liga = (() => {
   // Składy startowe: dane gry nie mają wieku, więc losuje się go w granicach roli.
   function kopiaKlubow() {
     const o = {};
-    for (const k of KLUBY) o[k.id] = { lg: k.lg, z: k.z.map(z => ({ ...z, w: z.r === 'j' ? losC(17, 20) : z.r === 's' ? losC(23, 36) : losC(18, 24) })) };
+    for (const k of KLUBY) { const u24 = k.z.filter(z => z.r === 's').sort((a, b) => a.s - b.s)[1].p; o[k.id] = { lg: k.lg, z: k.z.map((z, i) => ({ ...z, w: z.r === 'j' ? losC(17, 20) : z.r !== 's' ? losC(18, 24) : z.p === u24 ? losC(22, 24) : losC(24, 36) })) }; }
     return o;
   }
 
-  return { terminarz, szybkiBieg, trener, nominuj, przygotujBieg, rozegrajMecz, tabela, meczPary, wygranyPary, paryEtapu, kolejnoscKoncowa, zima, kopiaKlubow, mlody, suma, los, losC };
+  return { terminarz, szybkiBieg, trener, nominuj, przygotujBieg, rozegrajMecz, tabela, meczPary, wygranyPary, paryEtapu, kolejnoscKoncowa, zima, kopiaKlubow, mlody, mlodyZag, szkolki, swiatowi, KRAJE, suma, los, losC };
 })();
 
 /* ======================= TURNIEJ INDYWIDUALNY ======================= */
-// 16 zawodników, 20 biegów. W cyklu mistrzostw świata i w mistrzostwach Polski
-// dwóch najlepszych wchodzi prosto do finału, a miejsca 3–10 jadą dwa baraże;
-// ich zwycięzcy uzupełniają finał. W młodzieżówce i eliminacjach liczą się same punkty.
+// Trzy układy na jednym silniku:
+//   indywidualny: 16 zawodników, 20 biegów; w cyklach dwaj najlepsi od razu w finale,
+//     miejsca 3–10 jadą dwa baraże, których zwycięzcy uzupełniają finał,
+//   czwórmecz: cztery drużyny po czterech, 20 biegów (liga juniorów, liga U24, reprezentacje),
+//   egzamin na licencję: jeden bieg, w którym trzeba dojechać do mety.
 const Turniej = (() => {
   const PKT_FINAL = [20, 18, 16, 14], PKT_BARAZ = [null, [12, 11], [10, 9], [8, 7]];
-  function nowy({ typ, nazwa, zaw, zFinalem, gosp }) {
-    // rozstawienie losowe, żeby najsilniejsi nie trafiali co roku na te same biegi
-    const z = zaw.slice(0, 16); for (let i = 15; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [z[i], z[j]] = [z[j], z[i]]; }
-    const program = TABELA16.map((s, i) => ({ nr: i + 1, sklad: s.slice(), wynik: null }));
-    if (zFinalem) program.push({ nr: 21, nazwa: 'Baraż 1', wynik: null }, { nr: 22, nazwa: 'Baraż 2', wynik: null }, { nr: 23, nazwa: 'Finał', wynik: null });
-    return { turniej: true, typ, nazwa, zFinalem: !!zFinalem, zaw: z, gosp, program, bieg: 1, indyw: {}, dzien: {}, forma: {}, tasma: {}, tor: null, torBiegu: null, mojNumer: null };
+  const potasuj = t => { const z = t.slice(); for (let i = z.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [z[i], z[j]] = [z[j], z[i]]; } return z; };
+  function nowy({ typ, nazwa, zaw, druzyny, zFinalem, gosp }) {
+    const m = { turniej: true, typ, nazwa, zFinalem: !!zFinalem, gosp, bieg: 1, indyw: {}, dzien: {}, forma: {}, tasma: {}, tor: null, torBiegu: null, mojNumer: null };
+    if (druzyny) {
+      const d = potasuj(druzyny); m.druz = d.map(({ id, n, sk, b1, b2 }) => ({ id, n, sk, b1, b2 }));
+      m.zaw = d.flatMap(q => potasuj(q.zaw.slice(0, 4)));
+      m.program = TABELA_CZW.map((s, i) => ({ nr: i + 1, sklad: s.slice(), wynik: null })).concat([17, 18, 19, 20].map(nr => ({ nr, wynik: null })));
+    } else if (typ === 'lic') { m.zaw = potasuj(zaw.slice(0, 4)); m.program = [{ nr: 1, nazwa: 'Bieg egzaminacyjny', sklad: [1, 2, 3, 4], wynik: null }]; }
+    else {
+      m.zaw = potasuj(zaw.slice(0, 16));                                     // losowo, żeby najsilniejsi nie trafiali co roku na te same biegi
+      m.program = TABELA16.map((s, i) => ({ nr: i + 1, sklad: s.slice(), wynik: null }));
+      if (zFinalem) m.program.push({ nr: 21, nazwa: 'Baraż 1', wynik: null }, { nr: 22, nazwa: 'Baraż 2', wynik: null }, { nr: 23, nazwa: 'Finał', wynik: null });
+    }
+    m.licz = Math.min(20, m.program.length); return m;
   }
-  const ileBiegow = m => m.program.length;
+  const ileBiegow = m => m.program.length, druzyna = n => (n - 1) >> 2;
   // Kolejność po biegach zasadniczych: punkty, potem liczba zwycięstw, drugich miejsc i trzecich.
   function klasyfikacja(m) {
     return m.zaw.map((z, i) => {
-      const w = []; for (const b of m.program.slice(0, 20)) if (b.wynik) { const q = b.wynik.find(x => x.numer === i + 1); if (q) w.push(q); }
+      const w = []; for (const b of m.program.slice(0, m.licz)) if (b.wynik) { const q = b.wynik.find(x => x.numer === i + 1); if (q) w.push(q); }
       const ile = p => w.filter(q => q.pkt === p).length;
       return { numer: i + 1, zaw: z, biegi: w.map(q => q.tasma ? 'T' : q.wyk ? 'W' : q.upadek ? 'U' : q.pkt), pkt: w.reduce((a, q) => a + q.pkt, 0), k: [ile(3), ile(2), ile(1)] };
     }).sort((a, b) => b.pkt - a.pkt || b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2] || b.zaw.s - a.zaw.s);
   }
+  // Tabela czwórmeczu: suma punktów, przy remisie więcej wygranych biegów.
+  function druzyny(m) {
+    const k = klasyfikacja(m);
+    return m.druz.map((d, i) => { const z = k.filter(x => druzyna(x.numer) === i); return { ...d, i, pkt: z.reduce((a, x) => a + x.pkt, 0), zw: z.reduce((a, x) => a + x.k[0], 0), zaw: z }; }).sort((a, b) => b.pkt - a.pkt || b.zw - a.zw || a.i - b.i);
+  }
   function przygotuj(m, nr) {
     const b = m.program[nr - 1]; if (!b || b.sklad) return;
-    const k = klasyfikacja(m).map(x => x.numer), zw = q => m.program[q].wynik[0].numer;
+    const k = klasyfikacja(m).map(x => x.numer);
+    if (m.druz) {
+      const kt = 20 - nr, sk = [0, 1, 2, 3].map(i => k.filter(n => druzyna(n) === i)[kt]); b.sklad = sk.map((_, i) => sk[(i + nr) % 4]); return;
+    }
+    const zw = q => m.program[q].wynik[0].numer;
     b.sklad = nr === 21 ? [k[2], k[5], k[6], k[9]] : nr === 22 ? [k[3], k[4], k[7], k[8]] : [k[0], zw(20), zw(21), k[1]];
   }
+  // Kask: w czwórmeczu kolor drużyny, w zawodach indywidualnych kolor pola startowego.
+  const kask = (m, b, n) => 'CNBZ'[m.druz ? druzyna(n) : b.sklad.indexOf(n)];
   function obsada(m, nr) {
     const b = m.program[nr - 1]; if (!b || !b.sklad) return null;
     return b.sklad.map((n, q) => {
-      const z = m.zaw[n - 1], k = z.klub ? klubPo(z.klub) : null;
-      return { numer: n, zaw: z, gospodarz: n, kask: 'CNBZ'[q], pole: q, klub: k ? k.n : z.kr, kevlar: k ? k.b1 : '#1c3f8f', pas: k ? k.b2 : '#ffffff' };
+      const z = m.zaw[n - 1], k = m.druz ? m.druz[druzyna(n)] : z.klub ? klubPo(z.klub) : null, kr = !k && Liga.KRAJE[z.kr];
+      return { numer: n, zaw: z, gospodarz: n, kask: kask(m, b, n), pole: q, klub: k ? k.n : kr ? kr.n : z.kr, kevlar: k ? k.b1 : kr ? kr.b1 : '#1c3f8f', pas: k ? k.b2 : kr ? kr.b2 : '#ffffff' };
     });
   }
   function zapisz(m, nr, kol) {
@@ -264,5 +330,5 @@ const Turniej = (() => {
     k.slice(10).forEach((x, i) => out.push({ ...x, cykl: 6 - i }));
     return out.map((x, i) => ({ ...x, miejsce: i + 1 }));
   }
-  return { nowy, klasyfikacja, przygotuj, obsada, zapisz, rozegraj, wyniki, ileBiegow };
+  return { nowy, klasyfikacja, druzyny, druzyna, kask, przygotuj, obsada, zapisz, rozegraj, wyniki, ileBiegow };
 })();

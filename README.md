@@ -16,7 +16,11 @@ Gra żużlowa w przeglądarce. Three.js r128, bez narzędzi budujących.
     js/obsluga.js       ludzie na stadionie: kierownik startu, wirażowi, panie z tablicami
     js/ai.js            rywale: technika jazdy i taktyka
     js/liga.js          kariera od strony obliczeń: terminarz, szybkie mecze, tabele, turnieje, zima
-    js/kariera.js       kariera jednego zawodnika: stan, rozwój, kontrakty, ekrany, zapis
+    js/sezon.js         kariera: spis zawodów, kalendarz z datami, kto gdzie jedzie
+    js/rozwoj.js        kariera: etapy (junior, U24, senior), poziomy, drzewko, kamienie milowe
+    js/poczta.js        kariera: skrzynka odbiorcza, wszystkie wiadomości i decyzje
+    js/kariera-ekrany.js  kariera: ekrany
+    js/kariera.js       kariera: stan, zawody, rozwój, pieniądze, kontrakty, zapis
     js/motocykl.js      motocykl budowany w kodzie i jego malowanie
     js/zuzlowiec.js     zawodnik: kombinezon, kask, buty
     js/zawodnik3d.js    ustawianie kości zawodnika do pozy
@@ -224,30 +228,44 @@ działa jak Spacja. Kąt i zachowanie są w `jazdaNaKole()` w `js/gra.js`.
 
 ### Kariera
 
-Jeden zawodnik od szesnastoletniego juniora do mistrzostwa świata. Układ sezonu
-jest wzorowany na polskiej lidze:
+Jeden zawodnik od szkółki do mistrzostwa świata. Każde zawody można pojechać samemu,
+przesymulować albo odpuścić (ligi odpuścić się nie da). W środku zawodów da się
+przesymulować pojedynczy bieg albo całą resztę.
 
-- **liga**: 8 drużyn w Ekstralidze i 1. Lidze, 5 w 2. Lidze; każdy z każdym u siebie
-  i na wyjeździe z bonusem za dwumecz (sezon krótki: tylko raz), potem półfinały
-  i finał, w Ekstralidze także play-down i baraż z wicemistrzem 1. Ligi;
-- **turnieje**: młodzieżowe i indywidualne mistrzostwa Polski, eliminacje i cykl
-  mistrzostw świata. 16 zawodników, 20 biegów, w dwóch głównych dwaj najlepsi od razu
-  w finale, a miejsca 3–10 w barażach. Zostaje siedmiu najlepszych cyklu i dochodzi
-  czterech z eliminacji;
-- **zima**: zawodnicy się starzeją, juniorzy przechodzą do seniorów, kluby wymieniają
-  składy, a gracz wybiera ofertę.
+**Etapy** idą za wiekiem i każdy otwiera inne zawody:
 
-Gracz jedzie tylko w swoich biegach. Junior ma trzy w programie, o biegach 14 i 15
-oraz o rezerwie taktycznej decyduje trener. Pozostałe biegi liczy szybki model
-(`szybkiBieg`), dobrany tak, żeby niespodzianki zdarzały się równie często jak na torze.
+| Etap | Wiek | Zawody |
+| --- | --- | --- |
+| Junior | 16–21 | licencja, liga juniorów, Srebrny Kask, Brązowy Kask (do 19), mistrzostwa Polski juniorów, ME do 19 lat, SGP2, DME juniorów |
+| U24 | 22–24 | Liga U24, DME U24, a po dobrym sezonie zawody seniorów |
+| Senior | od 25 | Złoty Kask, mistrzostwa Polski, SEC, eliminacje i cykl Grand Prix, Drużynowy Puchar Świata |
 
-Rozwijają przejechane biegi (najbardziej wygrane z mocniejszymi) i jedno zajęcie
-w tygodniu. Im lepszy zawodnik i im starszy, tym wolniej. Na torze liczy się suma:
-umiejętności, silnik i rama, minus zmęczenie i zużyty sprzęt. Wszystkie liczby są na
-początku `js/kariera.js`.
+- **Start**: egzamin na licencję, potem zawody juniorów. Zdobyte tam punkty przyspieszają
+  debiut w lidze, najpóźniej przychodzi on w połowie pierwszego sezonu.
+- **Awanse**: z jednych zawodów wchodzi się do następnych, na przykład Brązowy Kask daje
+  ME do 19 lat, Srebrny Kask eliminacje SGP2, a Złoty Kask eliminacje SEC i Grand Prix.
+- **Grand Prix**: zaproszenie na następny rok przychodzi po sezonie ze średnią co najmniej
+  2,00 w Ekstralidze (od 22 lat). Inne drogi to GP Challenge i mistrzostwo Europy.
+- **Liga**: 8 drużyn w Ekstralidze i 1. Lidze, 5 w 2. Lidze, potem półfinały, finał i baraże.
+- **Transfery**: okno w listopadzie z negocjacjami i okna w trakcie sezonu.
+- **Kalendarz**: zawody mają daty, a „Symuluj do tego dnia” rozgrywa wszystko po drodze.
+  Zatrzymuje się na decyzji i na kontuzji.
+- **Skrzynka**: zaproszenia, powołania, oferty, sponsorzy, trener i media. Decyzja z terminem
+  zatrzymuje kalendarz, dopóki nie padnie odpowiedź. Nową wiadomość dodaje się jednym wpisem
+  w `SZABLONY` w `js/poczta.js`.
 
-Zapis jest w `localStorage` (klucz `zuzel3d.kariera`) po każdym biegu i decyzji.
-W karierze biegu nie można powtórzyć.
+**Rozwój**: przejechane biegi i jedno zajęcie w tygodniu podnoszą umiejętności, a za biegi,
+medale i cele dostaje się doświadczenie. Każdy poziom to punkt do wydania w drzewku
+(pięć ścieżek po cztery stopnie; trzeci od U24, czwarty dla seniora). Do tego silnik, rama
+i ludzie: mechanik, fizjoterapeuta, trener. Liczby są na początku `js/kariera.js`
+i w `js/rozwoj.js`.
+
+Zawodnicy w innych klubach starzeją się, awansują ze szkółek i zmieniają drużyny. Wiek
+zawodników jest losowany, a juniorzy ze szkółek i z zagranicy są zmyśleni.
+
+Biegi bez gracza liczy szybki model (`szybkiBieg` w `js/liga.js`), dobrany tak, żeby
+niespodzianki zdarzały się równie często jak na torze. Zapis jest w `localStorage` (klucz
+`zuzel3d.kariera`) po każdym biegu i decyzji. W karierze biegu nie można powtórzyć.
 
 ### Rekordy
 
